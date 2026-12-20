@@ -224,7 +224,12 @@ public class WorldReader {
                 long lastModified = metadata.lastModified();
                 if (currentBlobReference == null || currentBlobReference.lastModified() != lastModified) {
                     // The file has changed since last commit. Save it anew.
-                    byte[] bytes = this.provider.readFile(file.path(), metadata.fileSize());
+                    byte[] bytes;
+                    try {
+                        bytes = this.provider.readFile(file.path(), metadata.fileSize());
+                    } catch (IOException e) {
+                        throw new IOException("Failed to read file: " + file.path(), e);
+                    }
                     Blob blob = new Blob(bytes);
                     Reference20<Blob> blobReference = ObjectStorageTypes.BLOB.save(blob, repository);
                     tree.addFile(name, new Tree.BlobReference(blobReference, lastModified));
