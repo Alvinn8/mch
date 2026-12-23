@@ -1,46 +1,44 @@
 package ca.bkaw.mch.viewer.standalone;
 
+import ca.bkaw.mch.viewer.standalone.data.MinecraftData;
+
 import java.io.IOException;
 import java.util.UUID;
 
 public class ServerboundPackets {
     private final PlayerConnection connection;
     private final PacketInputStream input;
+    private int clientProtocolVersion;
 
     public ServerboundPackets(PlayerConnection connection, PacketInputStream input) {
         this.connection = connection;
         this.input = input;
     }
 
-    public boolean handlePacket(int packetId, int contentLength) throws IOException {
+    public boolean handlePacket(String packetName, int contentLength) throws IOException {
         // contentLength = length of packet contents, excluding the packet ID and length itself.
-        boolean handled = switch (this.connection.getState()) {
-            case HANDSHAKE -> this.handleHandshakePacket(packetId);
-            case STATUS -> this.handleStatusPacket(packetId);
-            case LOGIN -> this.handleLoginPacket(packetId);
-            case CONFIGURATION -> this.handleConfigurationPacket(packetId, contentLength);
+        return switch (this.connection.getState()) {
+            case HANDSHAKE -> this.handleHandshakePacket(packetName);
+            case STATUS -> this.handleStatusPacket(packetName);
+            case LOGIN -> this.handleLoginPacket(packetName);
+            case CONFIGURATION -> this.handleConfigurationPacket(packetName, contentLength);
             default -> false;
         };
-        if (!handled) {
-            System.out.println("Unknown packet ID: " + packetId);
-            return false;
-        }
-        return true;
     }
 
-    private boolean handleHandshakePacket(int packetId) throws IOException {
+    private boolean handleHandshakePacket(String packetName) throws IOException {
         // Only has one packet
-        if (packetId == 0x00) {
+        if (packetName.equals("minecraft:intention")) {
             this.handleHandshake();
             return true;
         }
         return false;
     }
 
-    private boolean handleStatusPacket(int packetId) throws IOException {
-        switch (packetId) {
-            case 0x00 -> this.handleStatusRequest();
-            case 0x01 -> this.handleStatusPing();
+    private boolean handleStatusPacket(String packetName) throws IOException {
+        switch (packetName) {
+            case "minecraft:status_request" -> this.handleStatusRequest();
+            case "minecraft:ping_request" -> this.handleStatusPing();
             default -> {
                 return false;
             }
@@ -48,10 +46,10 @@ public class ServerboundPackets {
         return true;
     }
 
-    private boolean handleLoginPacket(int packetId) throws IOException {
-        switch (packetId) {
-            case 0x00 -> this.handleLoginStart();
-            case 0x03 -> this.handleLoginAck();
+    private boolean handleLoginPacket(String packetName) throws IOException {
+        switch (packetName) {
+            case "minecraft:hello" -> this.handleLoginStart();
+            case "minecraft:login_acknowledged" -> this.handleLoginAck();
             default -> {
                 return false;
             }
@@ -59,12 +57,13 @@ public class ServerboundPackets {
         return true;
     }
 
-    private boolean handleConfigurationPacket(int packetId, int contentLength) throws IOException {
-        switch (packetId) {
-            case 0x00 -> this.handleClientInformation();
-            case 0x02 -> this.handlePluginMessage(contentLength);
-            case 0x03 -> this.handleFinishConfigurationAck();
-            case 0x08 -> this.handleClickAction();
+    private boolean handleConfigurationPacket(String packetName, int contentLength) throws IOException {
+        switch (packetName) {
+            case "minecraft:client_information" -> this.handleClientInformation();
+            case "minecraft:custom_payload" -> this.handlePluginMessage(contentLength);
+            case "minecraft:select_known_packs" -> this.handleSelectKnownPacks();
+            case "minecraft:finish_configuration" -> this.handleFinishConfigurationAck();
+            case "minecraft:custom_click_action" -> this.handleClickAction();
             default -> {
                 return false;
             }
@@ -74,6 +73,7 @@ public class ServerboundPackets {
 
     public void handleHandshake() throws IOException {
         int protocolVersion = this.input.readVarInt();
+        this.clientProtocolVersion = protocolVersion;
         String serverAddress = this.input.readString();
         int serverPort = this.input.readUnsignedShort();
         int intent = this.input.readVarInt();
@@ -107,12 +107,44 @@ public class ServerboundPackets {
     private void handleLoginStart() throws IOException {
         String username = this.input.readString();
         UUID uuid = this.input.readUUID();
+        MinecraftData data = this.connection.getData();
+        if (this.clientProtocolVersion != data.getProtocolVersion()) {
+            // Packet ids and registries only match for the exact protocol version.
+            this.connection.getOutgoingPackets().sendLoginDisconnect("Please connect using Minecraft " + data.getVersion());
+            this.connection.close();
+            return;
+        }
         this.connection.getOutgoingPackets().sendLoginSuccess(uuid, username);
     }
 
     private void handleLoginAck() throws IOException {
         // No input. Change to configuration state.
         this.connection.setState(ProtocolState.CONFIGURATION);
+        this.connection.getOutgoingPackets().sendSelectKnownPacks();
+    }
+
+    private void handleSelectKnownPacks() throws IOException {
+        MinecraftData data = this.connection.getData();
+        boolean hasVanillaPack = false;
+        int count = this.input.readVarInt();
+        for (int i = 0; i < count; i++) {
+            String namespace = this.input.readString();
+            String id = this.input.readString();
+            String version = this.input.readString();
+            if (namespace.equals("minecraft") && id.equals("core") && version.equals(data.getVersion())) {
+                hasVanillaPack = true;
+            }
+        }
+        ClientboundPackets outgoingPackets = this.connection.getOutgoingPackets();
+        if (!hasVanillaPack) {
+            // We only send the ids of registry entries, so the client must have the contents.
+            outgoingPackets.sendConfigurationDisconnect("Your client is missing the vanilla data for Minecraft " + data.getVersion());
+            this.connection.close();
+            return;
+        }
+        outgoingPackets.sendRegistries();
+        outgoingPackets.sendTags();
+        outgoingPackets.sendShowDialog();
     }
 
     private void handleClientInformation() throws IOException {
@@ -136,8 +168,6 @@ public class ServerboundPackets {
         System.out.println("Enable Text Filtering: " + enableTextFiltering);
         System.out.println("Allow Server Listings: " + allowServerListings);
         System.out.println("Particle Status: " + particleStatus);
-
-        this.connection.getOutgoingPackets().sendShowDialog();
     }
 
     private void handlePluginMessage(int contentLength) throws IOException {

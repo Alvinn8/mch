@@ -1,10 +1,13 @@
 package ca.bkaw.mch.viewer.standalone;
 
+import ca.bkaw.mch.viewer.standalone.data.MinecraftData;
+
 import java.io.IOException;
 import java.net.Socket;
 
 public class PlayerConnection {
     private final Socket socket;
+    private final MinecraftData data;
     private final Thread thread;
     private final PacketInputStream input;
     private final PacketOutputStream output;
@@ -12,8 +15,9 @@ public class PlayerConnection {
     private final ClientboundPackets outgoingPackets;
     private ProtocolState state = ProtocolState.HANDSHAKE;
 
-    public PlayerConnection(Socket socket) throws IOException {
+    public PlayerConnection(Socket socket, MinecraftData data) throws IOException {
         this.socket = socket;
+        this.data = data;
         this.input = new PacketInputStream(socket.getInputStream());
         this.output = new PacketOutputStream(socket.getOutputStream());
         this.incomingPackets = new ServerboundPackets(this, this.input);
@@ -39,12 +43,21 @@ public class PlayerConnection {
     private void handleInput() throws IOException {
         int packetLength = this.input.readVarInt();
         int packetId = this.input.readVarInt();
-        System.out.println("Received packet with ID: " + packetId + " and length: " + packetLength);
+        String packetName = this.data.getServerboundPacketName(this.state, packetId);
+        System.out.println("Received packet " + packetName + " with ID: " + packetId + " and length: " + packetLength);
         int contentLength = packetLength - this.input.byteSizeOfVarInt(packetId);
-        if (!this.incomingPackets.handlePacket(packetId, contentLength)) {
-            System.out.println("Unknown packet ID: " + packetId);
+        if (packetName == null || !this.incomingPackets.handlePacket(packetName, contentLength)) {
+            System.out.println("Unhandled packet: " + packetName + " with ID: " + packetId);
             this.input.skipNBytes(contentLength);
         }
+    }
+
+    public void close() throws IOException {
+        this.socket.close();
+    }
+
+    public MinecraftData getData() {
+        return this.data;
     }
 
     public ProtocolState getState() {

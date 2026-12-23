@@ -1,5 +1,7 @@
 package ca.bkaw.mch.viewer.standalone;
 
+import ca.bkaw.mch.viewer.standalone.data.MinecraftData;
+
 import java.io.IOException;
 import java.net.ServerSocket;
 import java.util.ArrayList;
@@ -7,9 +9,11 @@ import java.util.List;
 
 public class Server {
     private final ServerSocket serverSocket;
+    private final MinecraftData data;
     private final List<PlayerConnection> connections = new ArrayList<>();
 
-    public Server(int port) throws IOException {
+    public Server(int port, MinecraftData data) throws IOException {
+        this.data = data;
         this.serverSocket = new ServerSocket(port);
     }
 
@@ -17,7 +21,7 @@ public class Server {
         System.out.println("Server started on port " + this.serverSocket.getLocalPort());
         while (true) {
             try {
-                PlayerConnection connection = new PlayerConnection(serverSocket.accept());
+                PlayerConnection connection = new PlayerConnection(serverSocket.accept(), this.data);
                 this.connections.add(connection);
             } catch (IOException e) {
                 e.printStackTrace();
