@@ -84,6 +84,10 @@ public class ClientboundPackets {
             List<NbtCompound> actions = new ArrayList<>();
             NbtCompound action = new NbtCompound();
             action.set("label", new NbtString("Hello, world!"));
+            NbtCompound actionValue = new NbtCompound();
+            actionValue.set("type", new NbtString("custom"));
+            actionValue.set("id", new NbtString("mch:hello_world"));
+            action.set("action", actionValue);
             actions.add(action);
             nbt.set("actions", new NbtList(NbtCompound.ID, actions.toArray(NbtCompound[]::new)));
             out.writeNbt(nbt);

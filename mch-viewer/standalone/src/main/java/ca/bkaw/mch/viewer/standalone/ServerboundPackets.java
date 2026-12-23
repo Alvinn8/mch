@@ -63,6 +63,8 @@ public class ServerboundPackets {
         switch (packetId) {
             case 0x00 -> this.handleClientInformation();
             case 0x02 -> this.handlePluginMessage(contentLength);
+            case 0x03 -> this.handleFinishConfigurationAck();
+            case 0x08 -> this.handleClickAction();
             default -> {
                 return false;
             }
@@ -151,5 +153,22 @@ public class ServerboundPackets {
         System.out.println("Plugin Message packet received:");
         System.out.println("Channel: " + channel);
         System.out.println("Data Length: " + data.length);
+    }
+
+    private void handleClickAction() throws IOException {
+        String id = this.input.readString();
+        int payloadLength = this.input.readVarInt();
+        byte[] payload = new byte[payloadLength];
+        this.input.readFully(payload);
+        System.out.println("Click Action packet received:");
+        System.out.println("ID: " + id);
+        System.out.println("Payload Length: " + payloadLength);
+        if (id.equals("mch:hello_world")) {
+            this.connection.getOutgoingPackets().sendFinishConfiguration();
+        }
+    }
+
+    private void handleFinishConfigurationAck() {
+        this.connection.setState(ProtocolState.PLAY);
     }
 }
