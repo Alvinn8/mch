@@ -22,6 +22,7 @@ public class ServerboundPackets {
             case STATUS -> this.handleStatusPacket(packetName);
             case LOGIN -> this.handleLoginPacket(packetName);
             case CONFIGURATION -> this.handleConfigurationPacket(packetName, contentLength);
+            case PLAY -> this.handlePlayPacket(packetName, contentLength);
             default -> false;
         };
     }
@@ -60,7 +61,7 @@ public class ServerboundPackets {
     private boolean handleConfigurationPacket(String packetName, int contentLength) throws IOException {
         switch (packetName) {
             case "minecraft:client_information" -> this.handleClientInformation();
-            case "minecraft:custom_payload" -> this.handlePluginMessage(contentLength);
+            case "minecraft:custom_payload" -> this.handleCustomPayload(contentLength);
             case "minecraft:select_known_packs" -> this.handleSelectKnownPacks();
             case "minecraft:finish_configuration" -> this.handleFinishConfigurationAck();
             case "minecraft:custom_click_action" -> this.handleClickAction();
@@ -70,6 +71,21 @@ public class ServerboundPackets {
         }
         return true;
     }
+
+    private boolean handlePlayPacket(String packetName, int contentLength) throws IOException {
+        switch (packetName) {
+            case "minecraft:custom_payload" -> this.handleCustomPayload(contentLength);
+            case "minecraft:client_tick_end" -> this.handleClientTickEnd();
+            default -> {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    // ==========================
+    //        HANDSHAKE
+    // ==========================
 
     public void handleHandshake() throws IOException {
         int protocolVersion = this.input.readVarInt();
@@ -94,6 +110,10 @@ public class ServerboundPackets {
         }
     }
 
+    // ==========================
+    //          STATUS
+    // ==========================
+
     private void handleStatusRequest() throws IOException {
         // No input. Reply with status.
         this.connection.getOutgoingPackets().sendStatusResponse();
@@ -103,6 +123,10 @@ public class ServerboundPackets {
         long payload = this.input.readLong();
         this.connection.getOutgoingPackets().sendStatusPong(payload);
     }
+
+    // ==========================
+    //          LOGIN
+    // ==========================
 
     private void handleLoginStart() throws IOException {
         String username = this.input.readString();
@@ -122,6 +146,10 @@ public class ServerboundPackets {
         this.connection.setState(ProtocolState.CONFIGURATION);
         this.connection.getOutgoingPackets().sendSelectKnownPacks();
     }
+
+    // ==========================
+    //       CONFIGURATION
+    // ==========================
 
     private void handleSelectKnownPacks() throws IOException {
         MinecraftData data = this.connection.getData();
@@ -170,7 +198,7 @@ public class ServerboundPackets {
         System.out.println("Particle Status: " + particleStatus);
     }
 
-    private void handlePluginMessage(int contentLength) throws IOException {
+    private void handleCustomPayload(int contentLength) throws IOException {
         String channel = this.input.readString();
         if (channel.equals("minecraft:brand")) {
             String brand = this.input.readString();
@@ -198,7 +226,25 @@ public class ServerboundPackets {
         }
     }
 
-    private void handleFinishConfigurationAck() {
+    private void handleFinishConfigurationAck() throws IOException {
         this.connection.setState(ProtocolState.PLAY);
+        this.connection.getOutgoingPackets().sendPlayLogin();
+        this.connection.getOutgoingPackets().sendPlayerPosition();
+        this.connection.getOutgoingPackets().sendGameEvent((byte) 13); // Start waiting for chunks
+        this.connection.getOutgoingPackets().sendSetCenterChunk(0, 0);
+        for (int x = -1; x <= 1; x++) {
+            for (int z = -1; z <= 1; z++) {
+                this.connection.getOutgoingPackets().sendChunkWithLight(x, z);
+            }
+        }
     }
+
+    // ==========================
+    //            PLAY
+    // ==========================
+
+    private void handleClientTickEnd() {
+        // No input. Do nothing.
+    }
+
 }

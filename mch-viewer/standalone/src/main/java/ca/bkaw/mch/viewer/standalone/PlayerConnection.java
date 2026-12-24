@@ -18,8 +18,8 @@ public class PlayerConnection {
     public PlayerConnection(Socket socket, MinecraftData data) throws IOException {
         this.socket = socket;
         this.data = data;
-        this.input = new PacketInputStream(socket.getInputStream());
-        this.output = new PacketOutputStream(socket.getOutputStream());
+        this.input = new PacketInputStream(socket.getInputStream(), data);
+        this.output = new PacketOutputStream(socket.getOutputStream(), data);
         this.incomingPackets = new ServerboundPackets(this, this.input);
         this.outgoingPackets = new ClientboundPackets(this, this.output);
         this.thread = new Thread(() -> {
@@ -44,7 +44,7 @@ public class PlayerConnection {
         int packetLength = this.input.readVarInt();
         int packetId = this.input.readVarInt();
         String packetName = this.data.getServerboundPacketName(this.state, packetId);
-        System.out.println("Received packet " + packetName + " with ID: " + packetId + " and length: " + packetLength);
+        // System.out.println("Received packet " + packetName + " with ID: " + packetId + " and length: " + packetLength);
         int contentLength = packetLength - this.input.byteSizeOfVarInt(packetId);
         if (packetName == null || !this.incomingPackets.handlePacket(packetName, contentLength)) {
             System.out.println("Unhandled packet: " + packetName + " with ID: " + packetId);

@@ -1,5 +1,7 @@
 package ca.bkaw.mch.viewer.standalone;
 
+import ca.bkaw.mch.viewer.standalone.data.MinecraftData;
+
 import java.io.DataInputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -7,8 +9,11 @@ import java.nio.charset.StandardCharsets;
 import java.util.UUID;
 
 public class PacketInputStream extends DataInputStream {
-    public PacketInputStream(InputStream in) {
+    private final MinecraftData data;
+
+    public PacketInputStream(InputStream in, MinecraftData data) {
         super(in);
+        this.data = data;
     }
 
     public int readVarInt() throws IOException {

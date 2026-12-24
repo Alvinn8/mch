@@ -31,7 +31,7 @@ public class ClientboundPackets {
     private synchronized void sendPacket(String packetName, PacketWriter writer) throws IOException {
         int packetId = this.connection.getData().getClientboundPacketId(this.connection.getState(), packetName);
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
-        PacketOutputStream buffer = new PacketOutputStream(bytes);
+        PacketOutputStream buffer = new PacketOutputStream(bytes, this.connection.getData());
         buffer.writeVarInt(packetId);
         writer.write(buffer);
 
@@ -148,4 +148,90 @@ public class ClientboundPackets {
         });
     }
 
+    public void sendPlayLogin() throws IOException {
+        this.sendPacket("minecraft:login", out -> {
+            out.writeInt(1); // Entity ID of player
+            out.writeBoolean(false); // Hardcore
+            out.writeVarInt(1); // Length of dimensions array
+            out.writeString("minecraft:overworld"); // Dimension name
+            out.writeVarInt(1); // Max players (unused by client)
+            out.writeVarInt(10); // View distance
+            out.writeVarInt(10); // Simulation distance
+            out.writeBoolean(false); // Reduced debug info
+            out.writeBoolean(true); // Show respawn screen
+            out.writeBoolean(false); // Do limited crafting (unused by client)
+            out.writeRegistryId("minecraft:dimension_type", "minecraft:overworld");
+            out.writeString("minecraft:overworld"); // Dimension name of player
+            out.writeLong(0); // Hashed seed. Is this important? Used for biome noise.
+            out.writeVarInt(3); // Game mode. 3 = spectator mode.
+            out.writeVarInt(0); // Previous game mode. 0 = undefined.
+            out.writeBoolean(false); // Is debug world
+            out.writeBoolean(false); // Is flat world
+            out.writeBoolean(false); // No death location provided.
+            out.writeVarInt(0); // Portal cooldown
+            out.writeVarInt(63); // Sea level
+            out.writeBoolean(false); // Online mode
+            out.writeBoolean(false); // Enforce secure chat.
+        });
+    }
+
+    public void sendPlayerPosition() throws IOException {
+        this.sendPacket("minecraft:player_position", out -> {
+            out.writeVarInt(1); // Teleport ID
+            out.writeDouble(0); // X
+            out.writeDouble(64); // Y
+            out.writeDouble(0); // Z
+            out.writeDouble(0); // Velocity X
+            out.writeDouble(0); // Velocity Y
+            out.writeDouble(0); // Velocity Z
+            out.writeFloat(0); // Yaw
+            out.writeFloat(0); // Pitch
+            out.writeInt(0); // Flags. Only absolute values are used.
+        });
+    }
+
+    public void sendGameEvent(byte event) throws IOException {
+        this.sendGameEvent(event, 0);
+    }
+
+    public void sendGameEvent(byte event, float value) throws IOException {
+        this.sendPacket("minecraft:game_event", out -> {
+            out.writeByte(event);
+            out.writeFloat(value);
+        });
+    }
+
+    public void sendSetCenterChunk(int chunkX, int chunkZ) throws IOException {
+        this.sendPacket("minecraft:set_chunk_cache_center", out -> {
+            out.writeVarInt(chunkX);
+            out.writeVarInt(chunkZ);
+        });
+    }
+
+    public void sendChunkWithLight(int chunkX, int chunkY) throws IOException {
+        ByteArrayOutputStream sectionBytes = new ByteArrayOutputStream();
+        PacketOutputStream sections = new PacketOutputStream(sectionBytes, this.connection.getData());
+        for (int i = 0; i < 24; i++) { // Overworld height 384 / 16
+            sections.writeShort(0); // Non-empty block count
+            sections.writeShort(0); // Fluid count
+            sections.writeByte(0); // Block states: 0 bits per entry = single value
+            sections.writeVarInt(0); // Air
+            sections.writeByte(0); // Biomes: single value
+            sections.writeRegistryId("minecraft:worldgen/biome", "minecraft:plains");
+        }
+        this.sendPacket("minecraft:level_chunk_with_light", out -> {
+            out.writeInt(chunkX); // Chunk X
+            out.writeInt(chunkY); // Chunk Z
+            out.writeVarInt(0); // Length of heightmaps.
+            out.writeVarInt(sectionBytes.size()); // Length of data.
+            sectionBytes.writeTo(out);
+            out.writeVarInt(0); // Length of block entities.
+            out.writeVarInt(0); // Length of sky light mask BitSet.
+            out.writeVarInt(0); // Length of block light mask BitSet.
+            out.writeVarInt(0); // Length of empty sky light mask BitSet.
+            out.writeVarInt(0); // Length of empty block light mask BitSet.
+            out.writeVarInt(0); // Length of sky light data.
+            out.writeVarInt(0); // Length of block light data.
+        });
+    }
 }

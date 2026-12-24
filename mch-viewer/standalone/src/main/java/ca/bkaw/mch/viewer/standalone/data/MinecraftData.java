@@ -224,4 +224,24 @@ public final class MinecraftData {
     public Map<String, Map<String, int[]>> getTags() {
         return this.tags;
     }
+
+    /**
+     * Get the id used by the protocol for an entry in a synchronized registry.
+     *
+     * @param registry The registry identifier.
+     * @param entry The entry identifier.
+     * @return The numeric id of the entry in the registry.
+     * @throws IllegalArgumentException If the registry or entry does not exist.
+     */
+    public int getRegistryId(String registry, String entry) {
+        List<String> entries = this.synchronizedRegistries.get(registry);
+        if (entries == null) {
+            throw new IllegalArgumentException("No synchronized registry " + registry);
+        }
+        int index = entries.indexOf(entry);
+        if (index == -1) {
+            throw new IllegalArgumentException("No entry " + entry + " in the synchronized registry " + registry);
+        }
+        return index;
+    }
 }

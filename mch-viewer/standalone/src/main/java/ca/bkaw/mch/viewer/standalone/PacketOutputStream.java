@@ -1,6 +1,7 @@
 package ca.bkaw.mch.viewer.standalone;
 
 import ca.bkaw.mch.nbt.NbtTag;
+import ca.bkaw.mch.viewer.standalone.data.MinecraftData;
 
 import java.io.DataOutputStream;
 import java.io.IOException;
@@ -9,8 +10,11 @@ import java.nio.charset.StandardCharsets;
 import java.util.UUID;
 
 public class PacketOutputStream extends DataOutputStream {
-    public PacketOutputStream(OutputStream out) {
+    private final MinecraftData data;
+
+    public PacketOutputStream(OutputStream out, MinecraftData data) {
         super(out);
+        this.data = data;
     }
 
     public void writeVarInt(int value) throws IOException {
@@ -36,5 +40,10 @@ public class PacketOutputStream extends DataOutputStream {
     public void writeNbt(NbtTag tag) throws IOException {
         this.writeByte(tag.getId());
         tag.write(this);
+    }
+
+    public void writeRegistryId(String registryId, String entryId) throws IOException {
+        int id = this.data.getRegistryId(registryId, entryId);
+        this.writeVarInt(id);
     }
 }
