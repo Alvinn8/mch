@@ -17,6 +17,7 @@ import java.util.UUID;
 public class ClientboundPackets {
     private final PlayerConnection connection;
     private final PacketOutputStream output;
+    private boolean finishingConfiguration;
 
     public ClientboundPackets(PlayerConnection connection, PacketOutputStream output) {
         this.connection = connection;
@@ -123,7 +124,21 @@ public class ClientboundPackets {
         });
     }
 
-    public void sendFinishConfiguration() throws IOException {
+    /**
+     * Send a keep alive, if the connection is in a state where that is possible.
+     */
+    public synchronized void sendKeepAlive() throws IOException {
+        ProtocolState state = this.connection.getState();
+        if (state == ProtocolState.PLAY
+            || (state == ProtocolState.CONFIGURATION && !this.finishingConfiguration)) {
+            this.sendPacket("minecraft:keep_alive", out -> out.writeLong(System.currentTimeMillis()));
+        }
+    }
+
+    public synchronized void sendFinishConfiguration() throws IOException {
+        // The client expects play packets after this, but we remain in the configuration
+        // state until it acknowledges. No keep alives can be sent in between.
+        this.finishingConfiguration = true;
         this.sendPacket("minecraft:finish_configuration", _ -> {
             // No content
         });

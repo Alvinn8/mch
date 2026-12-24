@@ -62,6 +62,7 @@ public class ServerboundPackets {
         switch (packetName) {
             case "minecraft:client_information" -> this.handleClientInformation();
             case "minecraft:custom_payload" -> this.handleCustomPayload(contentLength);
+            case "minecraft:keep_alive" -> this.handleKeepAlive();
             case "minecraft:select_known_packs" -> this.handleSelectKnownPacks();
             case "minecraft:finish_configuration" -> this.handleFinishConfigurationAck();
             case "minecraft:custom_click_action" -> this.handleClickAction();
@@ -75,6 +76,7 @@ public class ServerboundPackets {
     private boolean handlePlayPacket(String packetName, int contentLength) throws IOException {
         switch (packetName) {
             case "minecraft:custom_payload" -> this.handleCustomPayload(contentLength);
+            case "minecraft:keep_alive" -> this.handleKeepAlive();
             case "minecraft:client_tick_end" -> this.handleClientTickEnd();
             case "minecraft:move_player_pos" -> this.handleMovePlayerPos();
             case "minecraft:move_player_rot" -> this.handleMovePlayerRot();
@@ -215,6 +217,10 @@ public class ServerboundPackets {
         System.out.println("Plugin Message packet received:");
         System.out.println("Channel: " + channel);
         System.out.println("Data Length: " + data.length);
+    }
+
+    private void handleKeepAlive() throws IOException {
+        this.input.readLong();
     }
 
     private void handleClickAction() throws IOException {

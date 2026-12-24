@@ -10,15 +10,19 @@ import java.io.IOException;
 import java.net.Socket;
 
 public class PlayerConnection {
+    private static final int KEEP_ALIVE_INTERVAL_MILLIS = 15_000;
+    private static final int READ_TIMEOUT_MILLIS = 30_000;
+
     private final Server server;
     private final Socket socket;
     private final MinecraftData data;
     private final Thread thread;
+    private final Thread keepAliveThread;
     private final PacketInputStream input;
     private final PacketOutputStream output;
     private final ServerboundPackets incomingPackets;
     private final ClientboundPackets outgoingPackets;
-    private ProtocolState state = ProtocolState.HANDSHAKE;
+    private volatile ProtocolState state = ProtocolState.HANDSHAKE;
     private @Nullable Player player;
 
     public PlayerConnection(Server server, Socket socket, MinecraftData data) throws IOException {
@@ -29,15 +33,19 @@ public class PlayerConnection {
         this.output = new PacketOutputStream(socket.getOutputStream(), data);
         this.incomingPackets = new ServerboundPackets(this, this.input);
         this.outgoingPackets = new ClientboundPackets(this, this.output);
-        this.thread = new Thread(() -> {
+        socket.setSoTimeout(READ_TIMEOUT_MILLIS);
+        String address = socket.getInetAddress() + ":" + socket.getPort();
+        this.keepAliveThread = Thread.ofVirtual().name("keep-alive-" + address).unstarted(this::runKeepAlive);
+        this.thread = Thread.ofVirtual().name("connection-" + address).unstarted(() -> {
             try {
                 while (true) {
                     this.handleInput();
                 }
             } catch (IOException e) {
-                System.out.println("PlayerConnection closed: " + socket.getInetAddress() + ":" + socket.getPort());
-                this.server.removePlayerConnection(this);
+                System.out.println("PlayerConnection closed: " + address + " (" + e + ")");
             } finally {
+                this.keepAliveThread.interrupt();
+                this.server.removePlayerConnection(this);
                 try {
                     socket.close();
                 } catch (IOException e) {
@@ -45,7 +53,19 @@ public class PlayerConnection {
                 }
             }
         });
+        this.keepAliveThread.start();
         this.thread.start();
+    }
+
+    private void runKeepAlive() {
+        try {
+            while (true) {
+                Thread.sleep(KEEP_ALIVE_INTERVAL_MILLIS);
+                this.outgoingPackets.sendKeepAlive();
+            }
+        } catch (InterruptedException | IOException e) {
+            // The connection was closed, which the connection thread handles.
+        }
     }
 
     private void handleInput() throws IOException {
