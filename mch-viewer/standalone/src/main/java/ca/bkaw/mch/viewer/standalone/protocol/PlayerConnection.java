@@ -1,11 +1,16 @@
 package ca.bkaw.mch.viewer.standalone.protocol;
 
+import ca.bkaw.mch.viewer.standalone.Player;
+import ca.bkaw.mch.viewer.standalone.Server;
 import ca.bkaw.mch.viewer.standalone.data.MinecraftData;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
 import java.net.Socket;
 
 public class PlayerConnection {
+    private final Server server;
     private final Socket socket;
     private final MinecraftData data;
     private final Thread thread;
@@ -14,8 +19,10 @@ public class PlayerConnection {
     private final ServerboundPackets incomingPackets;
     private final ClientboundPackets outgoingPackets;
     private ProtocolState state = ProtocolState.HANDSHAKE;
+    private @Nullable Player player;
 
-    public PlayerConnection(Socket socket, MinecraftData data) throws IOException {
+    public PlayerConnection(Server server, Socket socket, MinecraftData data) throws IOException {
+        this.server = server;
         this.socket = socket;
         this.data = data;
         this.input = new PacketInputStream(socket.getInputStream(), data);
@@ -29,6 +36,7 @@ public class PlayerConnection {
                 }
             } catch (IOException e) {
                 System.out.println("PlayerConnection closed: " + socket.getInetAddress() + ":" + socket.getPort());
+                this.server.removePlayerConnection(this);
             } finally {
                 try {
                     socket.close();
@@ -75,5 +83,20 @@ public class PlayerConnection {
 
     public ClientboundPackets getOutgoingPackets() {
         return this.outgoingPackets;
+    }
+
+    /**
+     * Called when the player has finished the configuration phase and is ready
+     * to enter the game.
+     */
+    public void createPlayer() {
+        this.player = this.server.createPlayer(this);
+    }
+
+    public @NotNull Player getPlayer() {
+        if (this.player == null) {
+            throw new IllegalStateException("Player has not been created yet. Currently in state: " + this.state);
+        }
+        return player;
     }
 }

@@ -76,6 +76,10 @@ public class ServerboundPackets {
         switch (packetName) {
             case "minecraft:custom_payload" -> this.handleCustomPayload(contentLength);
             case "minecraft:client_tick_end" -> this.handleClientTickEnd();
+            case "minecraft:move_player_pos" -> this.handleMovePlayerPos();
+            case "minecraft:move_player_rot" -> this.handleMovePlayerRot();
+            case "minecraft:move_player_pos_rot" -> this.handleMovePlayerPosRot();
+            case "minecraft:player_input" -> this.handlePlayerInput();
             default -> {
                 return false;
             }
@@ -228,6 +232,7 @@ public class ServerboundPackets {
 
     private void handleFinishConfigurationAck() throws IOException {
         this.connection.setState(ProtocolState.PLAY);
+        this.connection.createPlayer();
         this.connection.getOutgoingPackets().sendPlayLogin();
         this.connection.getOutgoingPackets().sendPlayerPosition();
         this.connection.getOutgoingPackets().sendGameEvent((byte) 13); // Start waiting for chunks
@@ -247,4 +252,34 @@ public class ServerboundPackets {
         // No input. Do nothing.
     }
 
+    private void handleMovePlayerPos() throws IOException {
+        double x = this.input.readDouble();
+        double y = this.input.readDouble();
+        double z = this.input.readDouble();
+        byte flags = this.input.readByte();
+        this.connection.getPlayer().updatePosition(x, y, z);
+    }
+
+    private void handleMovePlayerRot() throws IOException {
+        float yaw = this.input.readFloat();
+        float pitch = this.input.readFloat();
+        byte flags = this.input.readByte();
+        this.connection.getPlayer().updateRotation(yaw, pitch);
+    }
+
+    private void handleMovePlayerPosRot() throws IOException {
+        double x = this.input.readDouble();
+        double y = this.input.readDouble();
+        double z = this.input.readDouble();
+        float yaw = this.input.readFloat();
+        float pitch = this.input.readFloat();
+        byte flags = this.input.readByte();
+        this.connection.getPlayer().updatePosition(x, y, z);
+        this.connection.getPlayer().updateRotation(yaw, pitch);
+
+    }
+
+    private void handlePlayerInput() throws IOException {
+        byte flags = this.input.readByte();
+    }
 }

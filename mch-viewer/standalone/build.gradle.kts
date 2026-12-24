@@ -15,6 +15,7 @@ repositories {
 dependencies {
     implementation(project(":mch"))
     implementation("org.json:json:20240303")
+    compileOnly("org.jetbrains:annotations:24.0.1")
 }
 
 

@@ -22,11 +22,23 @@ public class Server {
         System.out.println("Server started on port " + this.serverSocket.getLocalPort());
         while (true) {
             try {
-                PlayerConnection connection = new PlayerConnection(serverSocket.accept(), this.data);
+                PlayerConnection connection = new PlayerConnection(this, serverSocket.accept(), this.data);
                 this.connections.add(connection);
             } catch (IOException e) {
                 e.printStackTrace();
             }
         }
+    }
+
+    public MinecraftData getData() {
+        return this.data;
+    }
+
+    public void removePlayerConnection(PlayerConnection connection) {
+        this.connections.remove(connection);
+    }
+
+    public Player createPlayer(PlayerConnection connection) {
+        return new Player(connection);
     }
 }
