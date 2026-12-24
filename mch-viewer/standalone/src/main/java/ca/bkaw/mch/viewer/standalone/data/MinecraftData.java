@@ -1,6 +1,6 @@
 package ca.bkaw.mch.viewer.standalone.data;
 
-import ca.bkaw.mch.viewer.standalone.ProtocolState;
+import ca.bkaw.mch.viewer.standalone.protocol.ProtocolState;
 import org.json.JSONArray;
 import org.json.JSONObject;
 

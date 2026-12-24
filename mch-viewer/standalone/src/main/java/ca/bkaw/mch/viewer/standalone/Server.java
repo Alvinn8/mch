@@ -1,6 +1,7 @@
 package ca.bkaw.mch.viewer.standalone;
 
 import ca.bkaw.mch.viewer.standalone.data.MinecraftData;
+import ca.bkaw.mch.viewer.standalone.protocol.PlayerConnection;
 
 import java.io.IOException;
 import java.net.ServerSocket;

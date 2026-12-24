@@ -1,4 +1,4 @@
-package ca.bkaw.mch.viewer.standalone;
+package ca.bkaw.mch.viewer.standalone.protocol;
 
 public enum ProtocolState {
     HANDSHAKE,

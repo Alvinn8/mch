@@ -1,4 +1,4 @@
-package ca.bkaw.mch.viewer.standalone;
+package ca.bkaw.mch.viewer.standalone.protocol;
 
 import ca.bkaw.mch.viewer.standalone.data.MinecraftData;
 
