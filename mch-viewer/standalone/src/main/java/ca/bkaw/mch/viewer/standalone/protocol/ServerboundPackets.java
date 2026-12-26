@@ -144,6 +144,7 @@ public class ServerboundPackets {
             this.connection.close();
             return;
         }
+        this.connection.setProfile(uuid, username);
         this.connection.getOutgoingPackets().sendLoginSuccess(uuid, username);
     }
 
@@ -240,11 +241,13 @@ public class ServerboundPackets {
         this.connection.setState(ProtocolState.PLAY);
         this.connection.createPlayer();
         this.connection.getOutgoingPackets().sendPlayLogin();
+        this.connection.getOutgoingPackets().sendEntityEvent(1, 26); // 1 = player entity id, 26 = op permission level 2
+        this.connection.getOutgoingPackets().sendPlayerInfo(this.connection.getUuid(), this.connection.getUsername());
         this.connection.getOutgoingPackets().sendPlayerPosition();
         this.connection.getOutgoingPackets().sendGameEvent((byte) 13); // Start waiting for chunks
         this.connection.getOutgoingPackets().sendSetCenterChunk(0, 0);
-        for (int x = -1; x <= 1; x++) {
-            for (int z = -1; z <= 1; z++) {
+        for (int x = -2; x <= 2; x++) {
+            for (int z = -2; z <= 2; z++) {
                 this.connection.getOutgoingPackets().sendChunkWithLight(x, z);
             }
         }

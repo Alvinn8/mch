@@ -8,6 +8,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
 import java.net.Socket;
+import java.util.UUID;
 
 public class PlayerConnection {
     private static final int KEEP_ALIVE_INTERVAL_MILLIS = 15_000;
@@ -23,6 +24,8 @@ public class PlayerConnection {
     private final ServerboundPackets incomingPackets;
     private final ClientboundPackets outgoingPackets;
     private volatile ProtocolState state = ProtocolState.HANDSHAKE;
+    private @Nullable UUID uuid;
+    private @Nullable String username;
     private @Nullable Player player;
 
     public PlayerConnection(Server server, Socket socket, MinecraftData data) throws IOException {
@@ -103,6 +106,25 @@ public class PlayerConnection {
 
     public ClientboundPackets getOutgoingPackets() {
         return this.outgoingPackets;
+    }
+
+    public void setProfile(@NotNull UUID uuid, @NotNull String username) {
+        this.uuid = uuid;
+        this.username = username;
+    }
+
+    public @NotNull UUID getUuid() {
+        if (this.uuid == null) {
+            throw new IllegalStateException("The player has not logged in yet. Currently in state: " + this.state);
+        }
+        return this.uuid;
+    }
+
+    public @NotNull String getUsername() {
+        if (this.username == null) {
+            throw new IllegalStateException("The player has not logged in yet. Currently in state: " + this.state);
+        }
+        return this.username;
     }
 
     /**

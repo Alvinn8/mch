@@ -7,6 +7,7 @@ import java.io.DataOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.BitSet;
 import java.util.UUID;
 
 public class PacketOutputStream extends DataOutputStream {
@@ -35,6 +36,12 @@ public class PacketOutputStream extends DataOutputStream {
         this.writeLong(sessionId.getMostSignificantBits());
         this.writeLong(sessionId.getLeastSignificantBits());
 
+    }
+
+    public void writeBitSet(BitSet bitSet) throws IOException {
+        byte[] bytes = bitSet.toByteArray();
+        this.writeVarInt(bytes.length);
+        this.write(bytes);
     }
 
     public void writeNbt(NbtTag tag) throws IOException {

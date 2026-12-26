@@ -35,6 +35,7 @@ public final class MinecraftData {
     private final Map<ProtocolState, Map<Integer, String>> serverboundPackets = new EnumMap<>(ProtocolState.class);
     private final Map<String, List<String>> synchronizedRegistries = new LinkedHashMap<>();
     private final Map<String, Map<String, int[]>> tags = new TreeMap<>();
+    private final BlocksData blocksData;
 
     /**
      * Load data for a Minecraft version, generating it first if that has not been done.
@@ -71,6 +72,8 @@ public final class MinecraftData {
             }
 
             this.readTags(data.resolve("tags"), readJson(reports.resolve("registries.json")));
+
+            this.blocksData = BlocksData.load(reports.resolve("blocks.json"));
         }
     }
 
@@ -223,6 +226,10 @@ public final class MinecraftData {
      */
     public Map<String, Map<String, int[]>> getTags() {
         return this.tags;
+    }
+
+    public BlocksData getBlocksData() {
+        return this.blocksData;
     }
 
     /**

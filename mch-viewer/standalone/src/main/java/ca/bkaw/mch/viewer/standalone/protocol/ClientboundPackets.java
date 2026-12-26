@@ -4,11 +4,15 @@ import ca.bkaw.mch.nbt.NbtByte;
 import ca.bkaw.mch.nbt.NbtCompound;
 import ca.bkaw.mch.nbt.NbtList;
 import ca.bkaw.mch.nbt.NbtString;
+import ca.bkaw.mch.nbt.NbtTag;
 import ca.bkaw.mch.viewer.standalone.data.MinecraftData;
 import org.json.JSONObject;
 
 import java.io.ByteArrayOutputStream;
+import java.io.DataInputStream;
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -190,6 +194,26 @@ public class ClientboundPackets {
         });
     }
 
+    public void sendEntityEvent(int entityId, int eventId) throws IOException {
+        this.sendPacket("minecraft:entity_event", out -> {
+            out.writeInt(entityId);
+            out.writeByte(eventId);
+        });
+    }
+
+    public void sendPlayerInfo(UUID uuid, String username) throws IOException {
+        this.sendPacket("minecraft:player_info_update", out -> {
+            out.writeByte(0x01 | 0x04);
+            out.writeVarInt(1); // Length of entries
+            out.writeUUID(uuid);
+            // Add player
+            out.writeString(username);
+            out.writeVarInt(0); // Length of the Properties array
+            // Update game mode
+            out.writeVarInt(3);
+        });
+    }
+
     public void sendPlayerPosition() throws IOException {
         this.sendPacket("minecraft:player_position", out -> {
             out.writeVarInt(1); // Teleport ID
@@ -223,30 +247,27 @@ public class ClientboundPackets {
         });
     }
 
-    public void sendChunkWithLight(int chunkX, int chunkY) throws IOException {
-        ByteArrayOutputStream sectionBytes = new ByteArrayOutputStream();
-        PacketOutputStream sections = new PacketOutputStream(sectionBytes, this.connection.getData());
-        for (int i = 0; i < 24; i++) { // Overworld height 384 / 16
-            sections.writeShort(0); // Non-empty block count
-            sections.writeShort(0); // Fluid count
-            sections.writeByte(0); // Block states: 0 bits per entry = single value
-            sections.writeVarInt(0); // Air
-            sections.writeByte(0); // Biomes: single value
-            sections.writeRegistryId("minecraft:worldgen/biome", "minecraft:plains");
+    public void sendChunkWithLight(int chunkX, int chunkZ) throws IOException {
+        NbtCompound chunkNbt;
+        try (DataInputStream stream = new DataInputStream(Files.newInputStream(Path.of("/Users/Alvin/Downloads/chunk_0_0.nbt")))) {
+            chunkNbt = NbtTag.readCompound(stream);
         }
+        EncodedChunk chunk = EncodedChunk.fromNbt(chunkNbt, this.connection.getData());
         this.sendPacket("minecraft:level_chunk_with_light", out -> {
             out.writeInt(chunkX); // Chunk X
-            out.writeInt(chunkY); // Chunk Z
-            out.writeVarInt(0); // Length of heightmaps.
-            out.writeVarInt(sectionBytes.size()); // Length of data.
-            sectionBytes.writeTo(out);
+            out.writeInt(chunkZ); // Chunk Z
+            out.writeVarInt(chunk.heightmaps().size()); // Length of heightmaps.
+            for (Map.Entry<EncodedChunk.HeightmapType, long[]> heightmap : chunk.heightmaps().entrySet()) {
+                out.writeVarInt(heightmap.getKey().getId());
+                out.writeVarInt(heightmap.getValue().length);
+                for (long l : heightmap.getValue()) {
+                    out.writeLong(l);
+                }
+            }
+            out.writeVarInt(chunk.sections().length); // Length of data.
+            out.write(chunk.sections());
             out.writeVarInt(0); // Length of block entities.
-            out.writeVarInt(0); // Length of sky light mask BitSet.
-            out.writeVarInt(0); // Length of block light mask BitSet.
-            out.writeVarInt(0); // Length of empty sky light mask BitSet.
-            out.writeVarInt(0); // Length of empty block light mask BitSet.
-            out.writeVarInt(0); // Length of sky light data.
-            out.writeVarInt(0); // Length of block light data.
+            chunk.light().write(out);
         });
     }
 }

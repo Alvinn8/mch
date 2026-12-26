@@ -35,6 +35,7 @@ import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.OutputStream;
 import java.io.PrintStream;
 import java.io.Reader;
 import java.io.Writer;
@@ -55,7 +56,6 @@ import java.util.Date;
 import java.util.Deque;
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.HexFormat;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
@@ -67,6 +67,25 @@ import java.util.zip.InflaterInputStream;
 
 public class TestMain {
     public static void main(String[] args) throws IOException {
+        McRegionFileReader reader = new McRegionFileReader(Path.of("/Users/Alvin/Downloads/r.-10.-8.mca"));
+        for (int i = 0; i < 32; i++) {
+            for (int j = 0; j < 32; j++) {
+                if (!reader.hasChunk(i, j)) {
+                    continue;
+                }
+                DataInputStream stream = reader.readChunk(i, j);
+                NbtCompound nbt = NbtTag.readCompound(stream);
+                System.out.println("nbt = " + nbt);
+                Path path = Path.of("/Users/Alvin/Downloads/chunk_" + i + "_" + j + ".nbt");
+                try (OutputStream os = Files.newOutputStream(path)) {
+                    NbtTag.writeTag(new DataOutputStream(os), nbt);
+                }
+                return;
+            }
+        }
+    }
+
+    public static void main17(String[] args) throws IOException {
         McRegionFileReader reader = new McRegionFileReader(Path.of("/Users/Alvin/Downloads/r.-1.1_entities.mca"));
         for (int i = 0; i < 32; i++) {
             for (int j = 0; j < 32; j++) {
