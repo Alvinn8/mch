@@ -21,6 +21,7 @@ import java.nio.file.Path;
     RestoreCommand.class,
     SftpCommand.class,
     VersionCommand.class,
+    ViewCommand.class,
     WorldCommand.class,
 })
 public class MchCli {

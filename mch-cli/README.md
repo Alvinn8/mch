@@ -100,6 +100,21 @@ the filesystem.
 If you instead want to view the world in-game, which is faster and allows you to
 change the viewed commits, you can use [mch-viewer](../mch-viewer/fabric/README.md).
 
+## Viewing the world in-game (`mch view`)
+Run `mch view` in the folder of the repository to start a Minecraft server
+that shows the world saved in the repository. Join it from Minecraft at `localhost`,
+and stop the server with Ctrl+C.
+
+- `--port <port>` (`-p`) sets the port to listen on. The default is `25565`.
+- `--minecraft-version <version>` sets the Minecraft version to join with. The
+  default is `26.3`.
+
+For example `mch view --port 25570 --minecraft-version 26.3`.
+
+The first time a Minecraft version is used, the official Minecraft server is
+downloaded and used to generate data that the viewer needs. The result is stored
+in `~/.local/share/mch/minecraft-data` and shared between repositories.
+
 ## Deleting commits?
 > Bad news, currently deleting commits is not implemented! So your repository will
 just grow in size the more commits you create.

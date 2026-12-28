@@ -13,7 +13,8 @@ import java.nio.file.Path;
 import java.util.function.Supplier;
 
 public class MchViewerStandalone {
-    private static final String DEFAULT_MINECRAFT_VERSION = "26.3";
+    public static final String DEFAULT_MINECRAFT_VERSION = "26.3";
+    public static final int DEFAULT_PORT = 25565;
     private static final Path MINECRAFT_DATA_PATH = Path.of("minecraft-data");
 
     /**
@@ -24,38 +25,53 @@ public class MchViewerStandalone {
             String version = args.length > 0 ? args[0] : DEFAULT_MINECRAFT_VERSION;
             Path repositoryPath = Path.of(args.length > 1 ? args[1] : ".").toAbsolutePath().normalize();
             String worldName = args.length > 2 ? args[2] : null;
-            Supplier<ChunkCache> chunkCacheFactory = openWorld(repositoryPath, worldName);
-            MinecraftData data = MinecraftData.load(version, MINECRAFT_DATA_PATH);
-            new Server(25565, data, chunkCacheFactory).start();
+            MchRepository repository = MchRepository.of(repositoryPath);
+            if (!repository.exists()) {
+                throw new IOException("There is no mch repository in " + repositoryPath);
+            }
+            repository.readConfiguration();
+            start(repository, worldName, DEFAULT_PORT, version, MINECRAFT_DATA_PATH);
         } catch (IOException e) {
             throw new RuntimeException(e);
         }
     }
 
     /**
+     * Start a server for viewing the latest commit of a repository. Does not return while
+     * the server is running.
+     *
+     * @param repository The repository, with its configuration read.
+     * @param worldName The name of the tracked world, or null to use the first one.
+     * @param port The port to listen on.
+     * @param minecraftVersion The Minecraft version that clients connect with.
+     * @param minecraftDataPath The directory to store generated Minecraft data in.
+     * @throws IOException If the world can not be opened or the server fails to start.
+     */
+    public static void start(MchRepository repository, String worldName, int port, String minecraftVersion, Path minecraftDataPath) throws IOException {
+        Supplier<ChunkCache> chunkCacheFactory = openWorld(repository, worldName);
+        MinecraftData data = MinecraftData.load(minecraftVersion, minecraftDataPath);
+        new Server(port, data, chunkCacheFactory).start();
+    }
+
+    /**
      * Open the overworld in the latest commit of a repository.
      *
-     * @param repositoryPath The path to the repository.
+     * @param repository The repository.
      * @param worldName The name of the tracked world, or null to use the first one.
      * @return A supplier of new chunk caches for the overworld.
      */
-    private static Supplier<ChunkCache> openWorld(Path repositoryPath, String worldName) throws IOException {
-        MchRepository repository = MchRepository.of(repositoryPath);
-        if (!repository.exists()) {
-            throw new IOException("There is no mch repository in " + repositoryPath);
-        }
-        repository.readConfiguration();
+    private static Supplier<ChunkCache> openWorld(MchRepository repository, String worldName) throws IOException {
         TrackedWorld trackedWorld = worldName != null
             ? repository.getConfiguration().getTrackedWorld(worldName)
             : repository.getConfiguration().getTrackedWorlds().stream().findFirst().orElse(null);
         if (trackedWorld == null) {
             throw new IOException(worldName != null
-                ? "The world " + worldName + " is not tracked in " + repositoryPath
-                : "No worlds are tracked in " + repositoryPath);
+                ? "The world " + worldName + " is not tracked in " + repository.getProjectDirectory()
+                : "No worlds are tracked in " + repository.getProjectDirectory());
         }
         Reference20<Commit> commit = repository.getHeadCommit();
         if (commit == null) {
-            throw new IOException("There are no commits in " + repositoryPath);
+            throw new IOException("There are no commits in " + repository.getProjectDirectory());
         }
         Reference20<World> world = commit.resolve(repository).getWorldContainer().resolve(repository).getWorld(trackedWorld.getId());
         Reference20<Dimension> dimensionReference = world != null ? world.resolve(repository).getDimension(Dimension.OVERWORLD) : null;
