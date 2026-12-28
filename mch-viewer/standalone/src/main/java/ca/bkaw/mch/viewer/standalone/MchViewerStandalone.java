@@ -10,7 +10,7 @@ import ca.bkaw.mch.viewer.standalone.data.MinecraftData;
 
 import java.io.IOException;
 import java.nio.file.Path;
-import java.util.function.Supplier;
+import java.util.function.Function;
 
 public class MchViewerStandalone {
     public static final String DEFAULT_MINECRAFT_VERSION = "26.3";
@@ -48,7 +48,7 @@ public class MchViewerStandalone {
      * @throws IOException If the world can not be opened or the server fails to start.
      */
     public static void start(MchRepository repository, String worldName, int port, String minecraftVersion, Path minecraftDataPath) throws IOException {
-        Supplier<ChunkCache> chunkCacheFactory = openWorld(repository, worldName);
+        Function<MinecraftData, ChunkCache> chunkCacheFactory = openWorld(repository, worldName);
         MinecraftData data = MinecraftData.load(minecraftVersion, minecraftDataPath);
         new Server(port, data, chunkCacheFactory).start();
     }
@@ -58,9 +58,9 @@ public class MchViewerStandalone {
      *
      * @param repository The repository.
      * @param worldName The name of the tracked world, or null to use the first one.
-     * @return A supplier of new chunk caches for the overworld.
+     * @return A function that creates new chunk caches for the overworld.
      */
-    private static Supplier<ChunkCache> openWorld(MchRepository repository, String worldName) throws IOException {
+    private static Function<MinecraftData, ChunkCache> openWorld(MchRepository repository, String worldName) throws IOException {
         TrackedWorld trackedWorld = worldName != null
             ? repository.getConfiguration().getTrackedWorld(worldName)
             : repository.getConfiguration().getTrackedWorlds().stream().findFirst().orElse(null);
@@ -79,6 +79,6 @@ public class MchViewerStandalone {
             throw new IOException("The latest commit does not have the overworld of " + trackedWorld.getName());
         }
         Dimension dimension = dimensionReference.resolve(repository);
-        return () -> new ChunkCache(repository, trackedWorld, Dimension.OVERWORLD, dimension);
+        return data -> new ChunkCache(repository, trackedWorld, Dimension.OVERWORLD, dimension, data);
     }
 }

@@ -7,15 +7,15 @@ import java.io.IOException;
 import java.net.ServerSocket;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.function.Supplier;
+import java.util.function.Function;
 
 public class Server {
     private final ServerSocket serverSocket;
     private final MinecraftData data;
-    private final Supplier<ChunkCache> chunkCacheFactory;
+    private final Function<MinecraftData, ChunkCache> chunkCacheFactory;
     private final List<PlayerConnection> connections = new ArrayList<>();
 
-    public Server(int port, MinecraftData data, Supplier<ChunkCache> chunkCacheFactory) throws IOException {
+    public Server(int port, MinecraftData data, Function<MinecraftData, ChunkCache> chunkCacheFactory) throws IOException {
         this.data = data;
         this.chunkCacheFactory = chunkCacheFactory;
         this.serverSocket = new ServerSocket(port);
@@ -42,6 +42,6 @@ public class Server {
     }
 
     public Player createPlayer(PlayerConnection connection) {
-        return new Player(connection, this.chunkCacheFactory.get());
+        return new Player(connection, this.chunkCacheFactory.apply(this.data));
     }
 }

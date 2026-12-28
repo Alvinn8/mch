@@ -1,7 +1,5 @@
 package ca.bkaw.mch.viewer.standalone;
 
-import ca.bkaw.mch.nbt.NbtCompound;
-import ca.bkaw.mch.viewer.standalone.protocol.EncodedChunk;
 import ca.bkaw.mch.viewer.standalone.protocol.PlayerConnection;
 
 import java.io.IOException;
@@ -116,29 +114,16 @@ public class Player {
         }
         this.chunkCache.setCenterChunkPos(center.x(), center.z());
         for (ChunkPos pos : missingChunks) {
-            this.chunkCache.loadChunk(pos, chunkNbt -> this.sendChunk(pos, chunkNbt));
+            this.chunkCache.loadChunk(pos, chunk -> this.sendChunk(pos, chunk));
         }
     }
 
     /**
      * Send a chunk, unless it already has been sent or is no longer in view.
      */
-    private void sendChunk(ChunkPos pos, NbtCompound chunkNbt) {
-        if (!this.shouldSendChunk(pos)) {
-            return;
-        }
-        EncodedChunk chunk;
-        try {
-            // Encoding takes most of the time, so do not hold the lock.
-            chunk = EncodedChunk.fromNbt(chunkNbt, this.connection.getData());
-        } catch (IOException | RuntimeException e) {
-            System.err.println("Failed to encode chunk " + pos.x() + ", " + pos.z());
-            e.printStackTrace();
-            return;
-        }
+    private void sendChunk(ChunkPos pos, Chunk chunk) {
         synchronized (this.chunkLock) {
-            // This can have changed while encoding.
-            if (!this.shouldSendChunk(pos)) {
+            if (!pos.isWithin(this.centerChunk, ChunkCache.VIEW_DISTANCE) || this.sentChunks.contains(pos)) {
                 return;
             }
             try {
@@ -147,12 +132,6 @@ public class Player {
             } catch (IOException e) {
                 // The connection was closed, which the connection thread handles.
             }
-        }
-    }
-
-    private boolean shouldSendChunk(ChunkPos pos) {
-        synchronized (this.chunkLock) {
-            return pos.isWithin(this.centerChunk, ChunkCache.VIEW_DISTANCE) && !this.sentChunks.contains(pos);
         }
     }
 

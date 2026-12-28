@@ -96,20 +96,24 @@ public class BlocksData {
     }
 
     /**
-     * Get the global id of a block state.
+     * Find a block state.
      *
      * @param blockId The block identifier.
      * @param properties The property values by name. Properties that are left out have
      *                   their default value.
-     * @return The global id, or the id of a fallback block if there is no such block state.
+     * @return The block state, or null if it does not exist in this version.
      */
-    public int resolveStateId(String blockId, Map<String, String> properties) {
+    @Nullable
+    public BlockData.State findState(String blockId, Map<String, String> properties) {
         BlockData blockData = this.getBlockData(blockId);
-        BlockData.State state = blockData != null ? blockData.findBlockStateByName(properties) : null;
-        if (state == null) {
-            return this.blocks.get(FALLBACK_BLOCK).getDefaultId();
-        }
-        return state.getId();
+        return blockData != null ? blockData.findBlockStateByName(properties) : null;
+    }
+
+    /**
+     * Get the global id of the block state to show in place of those that do not exist.
+     */
+    public int getFallbackStateId() {
+        return this.blocks.get(FALLBACK_BLOCK).getDefaultId();
     }
 
     public static class BlockData {

@@ -1,11 +1,11 @@
 package ca.bkaw.mch.viewer.standalone;
 
-import ca.bkaw.mch.nbt.NbtCompound;
 import ca.bkaw.mch.object.dimension.Dimension;
 import ca.bkaw.mch.region.MchRegionFile;
 import ca.bkaw.mch.region.RegionStorageVisitor;
 import ca.bkaw.mch.repository.MchRepository;
 import ca.bkaw.mch.repository.TrackedWorld;
+import ca.bkaw.mch.viewer.standalone.data.MinecraftData;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
@@ -28,7 +28,7 @@ import java.util.function.Consumer;
  * time, and chunks a bit further away than needed are kept from each read, so that moving
  * the center does not cause the same region to be read again for every chunk moved.
  * <p>
- * This class is thread safe. The chunk nbt is shared and must not be modified.
+ * This class is thread safe.
  */
 public class ChunkCache implements AutoCloseable {
     /**
@@ -70,6 +70,7 @@ public class ChunkCache implements AutoCloseable {
     private final TrackedWorld trackedWorld;
     private final String dimensionKey;
     private final Dimension dimension;
+    private final MinecraftData data;
     private final ExecutorService executor = Executors.newFixedThreadPool(
         Math.min(MAX_THREADS, Runtime.getRuntime().availableProcessors()),
         Thread.ofPlatform().daemon().name("chunk-loader-", 0).factory()
@@ -79,16 +80,17 @@ public class ChunkCache implements AutoCloseable {
     /**
      * The loaded chunks. Empty for chunks that do not exist or could not be read.
      */
-    private final Map<ChunkPos, Optional<NbtCompound>> chunks = new HashMap<>();
-    private final Map<ChunkPos, List<Consumer<NbtCompound>>> listeners = new HashMap<>();
+    private final Map<ChunkPos, Optional<Chunk>> chunks = new HashMap<>();
+    private final Map<ChunkPos, List<Consumer<Chunk>>> listeners = new HashMap<>();
     private final Set<RegionPos> loadingRegions = new HashSet<>();
     private boolean closed;
 
-    public ChunkCache(MchRepository repository, TrackedWorld trackedWorld, String dimensionKey, Dimension dimension) {
+    public ChunkCache(MchRepository repository, TrackedWorld trackedWorld, String dimensionKey, Dimension dimension, MinecraftData data) {
         this.repository = repository;
         this.trackedWorld = trackedWorld;
         this.dimensionKey = dimensionKey;
         this.dimension = dimension;
+        this.data = data;
     }
 
     /**
@@ -114,10 +116,10 @@ public class ChunkCache implements AutoCloseable {
      * the center moves too far away from the chunk before it has been loaded.
      *
      * @param chunkPos The position of the chunk.
-     * @param onLoad The listener to call with the chunk nbt.
+     * @param onLoad The listener to call with the chunk.
      */
-    public void loadChunk(ChunkPos chunkPos, Consumer<NbtCompound> onLoad) {
-        Optional<NbtCompound> chunk;
+    public void loadChunk(ChunkPos chunkPos, Consumer<Chunk> onLoad) {
+        Optional<Chunk> chunk;
         synchronized (this) {
             if (this.closed || this.center == null || !chunkPos.isWithin(this.center, VIEW_DISTANCE)) {
                 return;
@@ -130,6 +132,16 @@ public class ChunkCache implements AutoCloseable {
             }
         }
         chunk.ifPresent(onLoad);
+    }
+
+    /**
+     * Get a chunk if it has already been loaded, without waiting for it.
+     *
+     * @return The chunk, or null if it is not loaded or does not exist.
+     */
+    public synchronized @Nullable Chunk getLoadedChunk(ChunkPos chunkPos) {
+        Optional<Chunk> chunk = this.chunks.get(chunkPos);
+        return chunk != null ? chunk.orElse(null) : null;
     }
 
     /**
@@ -257,22 +269,22 @@ public class ChunkCache implements AutoCloseable {
         }
     }
 
-    private void restoreChunk(RegionStorageVisitor.Chunk chunk, ChunkPos pos, int versionNumber) {
-        NbtCompound chunkNbt = null;
+    private void restoreChunk(RegionStorageVisitor.Chunk chunkStorage, ChunkPos pos, int versionNumber) {
+        Chunk chunk = null;
         try {
-            chunkNbt = chunk.restore(versionNumber).nbt();
+            chunk = Chunk.fromNbt(chunkStorage.restore(versionNumber).nbt(), this.data);
         } catch (RuntimeException e) {
             // Other chunks in the region can still be read.
             System.err.println("Failed to restore chunk " + pos.x() + ", " + pos.z());
             e.printStackTrace();
         }
-        List<Consumer<NbtCompound>> chunkListeners;
+        List<Consumer<Chunk>> chunkListeners;
         synchronized (this) {
-            chunkListeners = this.storeChunk(pos, Optional.ofNullable(chunkNbt));
+            chunkListeners = this.storeChunk(pos, Optional.ofNullable(chunk));
         }
-        if (chunkNbt != null) {
-            for (Consumer<NbtCompound> listener : chunkListeners) {
-                listener.accept(chunkNbt);
+        if (chunk != null) {
+            for (Consumer<Chunk> listener : chunkListeners) {
+                listener.accept(chunk);
             }
         }
     }
@@ -282,12 +294,12 @@ public class ChunkCache implements AutoCloseable {
      *
      * @return The listeners that were waiting for the chunk.
      */
-    private List<Consumer<NbtCompound>> storeChunk(ChunkPos pos, Optional<NbtCompound> chunk) {
+    private List<Consumer<Chunk>> storeChunk(ChunkPos pos, Optional<Chunk> chunk) {
         if (this.closed || this.center == null || !pos.isWithin(this.center, KEEP_DISTANCE)) {
             return List.of();
         }
         this.chunks.put(pos, chunk);
-        List<Consumer<NbtCompound>> chunkListeners = this.listeners.remove(pos);
+        List<Consumer<Chunk>> chunkListeners = this.listeners.remove(pos);
         return chunkListeners != null ? chunkListeners : List.of();
     }
 

@@ -66,10 +66,14 @@ public class PalettedContainer {
      * Get the global id of the entry at an index.
      */
     public int get(int index) {
-        if (this.bits == 0) {
-            return this.palette[0];
-        }
-        return this.palette[getPacked(this.data, this.bits, index)];
+        return this.palette[this.getPaletteIndex(index)];
+    }
+
+    /**
+     * Get the index in the palette of the entry at an index.
+     */
+    public int getPaletteIndex(int index) {
+        return this.bits == 0 ? 0 : getPacked(this.data, this.bits, index);
     }
 
     /**

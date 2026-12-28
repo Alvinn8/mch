@@ -5,6 +5,7 @@ import ca.bkaw.mch.nbt.NbtCompound;
 import ca.bkaw.mch.nbt.NbtList;
 import ca.bkaw.mch.nbt.NbtString;
 import ca.bkaw.mch.viewer.standalone.ChunkCache;
+import ca.bkaw.mch.viewer.standalone.Chunk;
 import ca.bkaw.mch.viewer.standalone.data.MinecraftData;
 import org.json.JSONObject;
 
@@ -306,20 +307,22 @@ public class ClientboundPackets {
         });
     }
 
-    public void sendChunkWithLight(EncodedChunk chunk) throws IOException {
+    public void sendChunkWithLight(Chunk chunk) throws IOException {
+        ByteArrayOutputStream sections = new ByteArrayOutputStream();
+        chunk.writeSections(new PacketOutputStream(sections, this.connection.getData()), this.connection.getData());
         this.sendPacket("minecraft:level_chunk_with_light", out -> {
             out.writeInt(chunk.chunkX());
             out.writeInt(chunk.chunkZ());
             out.writeVarInt(chunk.heightmaps().size()); // Length of heightmaps.
-            for (Map.Entry<EncodedChunk.HeightmapType, long[]> heightmap : chunk.heightmaps().entrySet()) {
+            for (Map.Entry<Chunk.HeightmapType, long[]> heightmap : chunk.heightmaps().entrySet()) {
                 out.writeVarInt(heightmap.getKey().getId());
                 out.writeVarInt(heightmap.getValue().length);
                 for (long l : heightmap.getValue()) {
                     out.writeLong(l);
                 }
             }
-            out.writeVarInt(chunk.sections().length); // Length of data.
-            out.write(chunk.sections());
+            out.writeVarInt(sections.size()); // Length of data.
+            sections.writeTo(out);
             out.writeVarInt(0); // Length of block entities.
             chunk.light().write(out);
         });
