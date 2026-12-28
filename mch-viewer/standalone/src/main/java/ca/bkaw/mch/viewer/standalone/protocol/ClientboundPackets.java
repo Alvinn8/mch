@@ -211,18 +211,46 @@ public class ClientboundPackets {
         });
     }
 
-    public void sendPlayerPosition() throws IOException {
+    public void sendPlayerPosition(int teleportId, double x, double y, double z, float yaw, float pitch) throws IOException {
         this.sendPacket("minecraft:player_position", out -> {
-            out.writeVarInt(1); // Teleport ID
-            out.writeDouble(0); // X
-            out.writeDouble(64); // Y
-            out.writeDouble(0); // Z
+            out.writeVarInt(teleportId);
+            out.writeDouble(x);
+            out.writeDouble(y);
+            out.writeDouble(z);
             out.writeDouble(0); // Velocity X
             out.writeDouble(0); // Velocity Y
             out.writeDouble(0); // Velocity Z
-            out.writeFloat(0); // Yaw
-            out.writeFloat(0); // Pitch
+            out.writeFloat(yaw);
+            out.writeFloat(pitch);
             out.writeInt(0); // Flags. Only absolute values are used.
+        });
+    }
+
+    public void sendCommands() throws IOException {
+        this.sendPacket("minecraft:commands", out -> {
+            out.writeVarInt(3); // Length of nodes
+            // Node 0: root
+            out.writeByte(0); // Flags. 0 = root node.
+            out.writeVarInt(1); // Length of children
+            out.writeVarInt(1);
+            // Node 1: tp
+            out.writeByte(1); // Flags. 1 = literal node.
+            out.writeVarInt(1); // Length of children
+            out.writeVarInt(2);
+            out.writeString("tp");
+            // Node 2: location
+            out.writeByte(2 | 0x04); // Flags. 2 = argument node, 0x04 = executable.
+            out.writeVarInt(0); // Length of children
+            out.writeString("location");
+            out.writeVarInt(this.connection.getData().getCommandArgumentTypeId("minecraft:vec3"));
+            out.writeVarInt(0); // Index of the root node
+        });
+    }
+
+    public void sendSystemChat(String message) throws IOException {
+        this.sendPacket("minecraft:system_chat", out -> {
+            out.writeNbt(new NbtString(message));
+            out.writeBoolean(false); // actionbar = false
         });
     }
 

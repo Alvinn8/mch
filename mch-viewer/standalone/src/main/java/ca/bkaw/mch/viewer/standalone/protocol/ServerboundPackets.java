@@ -1,5 +1,6 @@
 package ca.bkaw.mch.viewer.standalone.protocol;
 
+import ca.bkaw.mch.viewer.standalone.Commands;
 import ca.bkaw.mch.viewer.standalone.data.MinecraftData;
 
 import java.io.IOException;
@@ -81,6 +82,8 @@ public class ServerboundPackets {
             case "minecraft:move_player_pos" -> this.handleMovePlayerPos();
             case "minecraft:move_player_rot" -> this.handleMovePlayerRot();
             case "minecraft:move_player_pos_rot" -> this.handleMovePlayerPosRot();
+            case "minecraft:accept_teleportation" -> this.handleAcceptTeleportation(contentLength);
+            case "minecraft:chat_command" -> this.handleChatCommand();
             case "minecraft:player_input" -> this.handlePlayerInput();
             default -> {
                 return false;
@@ -243,7 +246,8 @@ public class ServerboundPackets {
         this.connection.getOutgoingPackets().sendPlayLogin();
         this.connection.getOutgoingPackets().sendEntityEvent(1, 26); // 1 = player entity id, 26 = op permission level 2
         this.connection.getOutgoingPackets().sendPlayerInfo(this.connection.getUuid(), this.connection.getUsername());
-        this.connection.getOutgoingPackets().sendPlayerPosition();
+        this.connection.getOutgoingPackets().sendCommands();
+        this.connection.getPlayer().teleport(0, 64, 0);
         this.connection.getOutgoingPackets().sendGameEvent((byte) 13); // Start waiting for chunks
         this.connection.getPlayer().startSendingChunks();
     }
@@ -261,7 +265,7 @@ public class ServerboundPackets {
         double y = this.input.readDouble();
         double z = this.input.readDouble();
         byte flags = this.input.readByte();
-        this.connection.getPlayer().updatePosition(x, y, z);
+        this.connection.getPlayer().handleMove(x, y, z);
     }
 
     private void handleMovePlayerRot() throws IOException {
@@ -278,9 +282,21 @@ public class ServerboundPackets {
         float yaw = this.input.readFloat();
         float pitch = this.input.readFloat();
         byte flags = this.input.readByte();
-        this.connection.getPlayer().updatePosition(x, y, z);
+        this.connection.getPlayer().handleMove(x, y, z);
         this.connection.getPlayer().updateRotation(yaw, pitch);
 
+    }
+
+    private void handleAcceptTeleportation(int contentLength) throws IOException {
+        int teleportId = this.input.readVarInt();
+        // Newer versions also send the position, which we already know. Trust the client.
+        this.input.skipNBytes(contentLength - this.input.byteSizeOfVarInt(teleportId));
+        this.connection.getPlayer().handleTeleportConfirmed(teleportId);
+    }
+
+    private void handleChatCommand() throws IOException {
+        String command = this.input.readString();
+        Commands.handle(this.connection.getPlayer(), command);
     }
 
     private void handlePlayerInput() throws IOException {

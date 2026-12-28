@@ -35,6 +35,7 @@ public final class MinecraftData {
     private final Map<ProtocolState, Map<Integer, String>> serverboundPackets = new EnumMap<>(ProtocolState.class);
     private final Map<String, List<String>> synchronizedRegistries = new LinkedHashMap<>();
     private final Map<String, Map<String, int[]>> tags = new TreeMap<>();
+    private final Map<String, Integer> commandArgumentTypes = new HashMap<>();
     private final BlocksData blocksData;
 
     /**
@@ -71,7 +72,12 @@ public final class MinecraftData {
                 this.synchronizedRegistries.put(registry, listIds(data.resolve(stripNamespace(registry))));
             }
 
-            this.readTags(data.resolve("tags"), readJson(reports.resolve("registries.json")));
+            JSONObject staticRegistries = readJson(reports.resolve("registries.json"));
+            this.readTags(data.resolve("tags"), staticRegistries);
+            readProtocolIds(
+                staticRegistries.getJSONObject("minecraft:command_argument_type").getJSONObject("entries"),
+                this.commandArgumentTypes
+            );
 
             this.blocksData = BlocksData.load(reports.resolve("blocks.json"));
         }
@@ -226,6 +232,19 @@ public final class MinecraftData {
      */
     public Map<String, Map<String, int[]>> getTags() {
         return this.tags;
+    }
+
+    /**
+     * Get the id used by the protocol for a type of command argument.
+     *
+     * @throws IllegalArgumentException If the argument type does not exist.
+     */
+    public int getCommandArgumentTypeId(String name) {
+        Integer id = this.commandArgumentTypes.get(name);
+        if (id == null) {
+            throw new IllegalArgumentException("Minecraft " + this.version + " has no command argument type " + name);
+        }
+        return id;
     }
 
     public BlocksData getBlocksData() {

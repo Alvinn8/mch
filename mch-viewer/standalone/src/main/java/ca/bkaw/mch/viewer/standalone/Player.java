@@ -16,6 +16,8 @@ public class Player {
     private final ChunkCache chunkCache;
     private double x, y, z;
     private float yaw, pitch;
+    private int lastTeleportId;
+    private boolean awaitingTeleport;
 
     // Chunks are sent from the threads that load them. This lock guards the fields below and
     // is held while sending, so that the client gets chunk packets in a consistent order.
@@ -28,7 +30,46 @@ public class Player {
         this.chunkCache = chunkCache;
     }
 
-    public void updatePosition(double x, double y, double z) throws IOException {
+    /**
+     * Called when the client has moved.
+     */
+    public void handleMove(double x, double y, double z) throws IOException {
+        // Until the client confirms a teleport, it still sends its old position.
+        if (!this.awaitingTeleport) {
+            this.updatePosition(x, y, z);
+        }
+    }
+
+    public void teleport(double x, double y, double z) throws IOException {
+        this.awaitingTeleport = true;
+        this.lastTeleportId++;
+        this.connection.getOutgoingPackets().sendPlayerPosition(this.lastTeleportId, x, y, z, this.yaw, this.pitch);
+        this.updatePosition(x, y, z);
+    }
+
+    public void handleTeleportConfirmed(int teleportId) {
+        if (teleportId == this.lastTeleportId) {
+            this.awaitingTeleport = false;
+        }
+    }
+
+    public void sendMessage(String message) throws IOException {
+        this.connection.getOutgoingPackets().sendSystemChat(message);
+    }
+
+    public double getX() {
+        return this.x;
+    }
+
+    public double getY() {
+        return this.y;
+    }
+
+    public double getZ() {
+        return this.z;
+    }
+
+    private void updatePosition(double x, double y, double z) throws IOException {
         this.x = x;
         this.y = y;
         this.z = z;

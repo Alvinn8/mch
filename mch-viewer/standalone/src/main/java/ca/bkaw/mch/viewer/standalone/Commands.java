@@ -1,0 +1,64 @@
+package ca.bkaw.mch.viewer.standalone;
+
+import ca.bkaw.mch.viewer.standalone.protocol.ClientboundPackets;
+
+import java.io.IOException;
+
+/**
+ * Handles commands sent by players. The commands are declared to the client in
+ * {@link ClientboundPackets#sendCommands()}.
+ */
+public final class Commands {
+    private static final String TP_USAGE = "Usage: /tp <x> <y> <z>";
+    // The same limits as vanilla.
+    private static final double MAX_HORIZONTAL = 30_000_000;
+    private static final double MAX_VERTICAL = 20_000_000;
+
+    private Commands() {}
+
+    /**
+     * Run a command.
+     *
+     * @param player The player that sent the command.
+     * @param command The command, without the leading slash.
+     */
+    public static void handle(Player player, String command) throws IOException {
+        String[] parts = command.trim().split("\\s+");
+        if (parts[0].equals("tp")) {
+            teleport(player, parts);
+        } else {
+            player.sendMessage("Unknown command: /" + parts[0]);
+        }
+    }
+
+    private static void teleport(Player player, String[] parts) throws IOException {
+        if (parts.length != 4) {
+            player.sendMessage(TP_USAGE);
+            return;
+        }
+        double x, y, z;
+        try {
+            x = parseCoordinate(parts[1], player.getX(), true);
+            y = parseCoordinate(parts[2], player.getY(), false);
+            z = parseCoordinate(parts[3], player.getZ(), true);
+        } catch (NumberFormatException e) {
+            player.sendMessage(TP_USAGE);
+            return;
+        }
+        // NaN is rejected too.
+        if (!(Math.abs(x) < MAX_HORIZONTAL && Math.abs(y) < MAX_VERTICAL && Math.abs(z) < MAX_HORIZONTAL)) {
+            player.sendMessage("That position is outside of the world");
+            return;
+        }
+        player.teleport(x, y, z);
+        player.sendMessage("Teleported to " + x + ", " + y + ", " + z);
+    }
+
+    private static double parseCoordinate(String value, double current, boolean center) {
+        if (value.startsWith("~")) {
+            return value.length() == 1 ? current : current + Double.parseDouble(value.substring(1));
+        }
+        double coordinate = Double.parseDouble(value);
+        return center && !value.contains(".") ? coordinate + 0.5 : coordinate;
+    }
+}
