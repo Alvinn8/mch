@@ -16,6 +16,7 @@ import java.util.Map;
 import java.util.UUID;
 
 public class ClientboundPackets {
+    private final int DEFAULT_GAMEMODE = 3; // 3 = spectator
     private final PlayerConnection connection;
     private final PacketOutputStream output;
     private boolean finishingConfiguration;
@@ -171,7 +172,7 @@ public class ClientboundPackets {
             out.writeVarInt(1); // Length of dimensions array
             out.writeString("minecraft:overworld"); // Dimension name
             out.writeVarInt(1); // Max players (unused by client)
-            out.writeVarInt(ChunkCache.VIEW_DISTANCE); // View distance
+            out.writeVarInt(ChunkCache.VIEW_DISTANCE);
             out.writeVarInt(10); // Simulation distance
             out.writeBoolean(false); // Reduced debug info
             out.writeBoolean(true); // Show respawn screen
@@ -179,7 +180,7 @@ public class ClientboundPackets {
             out.writeRegistryId("minecraft:dimension_type", "minecraft:overworld");
             out.writeString("minecraft:overworld"); // Dimension name of player
             out.writeLong(0); // Hashed seed. Is this important? Used for biome noise.
-            out.writeVarInt(3); // Game mode. 3 = spectator mode.
+            out.writeVarInt(DEFAULT_GAMEMODE);
             out.writeVarInt(0); // Previous game mode. 0 = undefined.
             out.writeBoolean(false); // Is debug world
             out.writeBoolean(false); // Is flat world
@@ -207,8 +208,18 @@ public class ClientboundPackets {
             out.writeString(username);
             out.writeVarInt(0); // Length of the Properties array
             // Update game mode
-            out.writeVarInt(3);
+            out.writeVarInt(DEFAULT_GAMEMODE);
         });
+    }
+
+    public void sendGameMode(UUID uuid, int gameModeId) throws IOException {
+        this.sendPacket("minecraft:player_info_update", out -> {
+            out.writeByte(0x04); // Actions. 0x04 = update game mode.
+            out.writeVarInt(1); // Length of entries
+            out.writeUUID(uuid);
+            out.writeVarInt(gameModeId);
+        });
+        this.sendGameEvent((byte) 3, gameModeId); // 3 = change game mode
     }
 
     public void sendPlayerPosition(int teleportId, double x, double y, double z, float yaw, float pitch) throws IOException {
@@ -228,11 +239,12 @@ public class ClientboundPackets {
 
     public void sendCommands() throws IOException {
         this.sendPacket("minecraft:commands", out -> {
-            out.writeVarInt(3); // Length of nodes
+            out.writeVarInt(5); // Length of nodes
             // Node 0: root
             out.writeByte(0); // Flags. 0 = root node.
-            out.writeVarInt(1); // Length of children
+            out.writeVarInt(2); // Length of children
             out.writeVarInt(1);
+            out.writeVarInt(3);
             // Node 1: tp
             out.writeByte(1); // Flags. 1 = literal node.
             out.writeVarInt(1); // Length of children
@@ -243,6 +255,17 @@ public class ClientboundPackets {
             out.writeVarInt(0); // Length of children
             out.writeString("location");
             out.writeVarInt(this.connection.getData().getCommandArgumentTypeId("minecraft:vec3"));
+            // Node 3: gamemode
+            out.writeByte(1);
+            out.writeVarInt(1); // Length of children
+            out.writeVarInt(4);
+            out.writeString("gamemode");
+            // Node 4: gamemode argument
+            out.writeByte(2 | 0x04);
+            out.writeVarInt(0); // Length of children
+            out.writeString("gamemode");
+            out.writeVarInt(this.connection.getData().getCommandArgumentTypeId("minecraft:gamemode"));
+            // End of nodes
             out.writeVarInt(0); // Index of the root node
         });
     }

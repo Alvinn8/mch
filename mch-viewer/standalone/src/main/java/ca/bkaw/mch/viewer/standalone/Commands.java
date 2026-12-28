@@ -1,6 +1,7 @@
 package ca.bkaw.mch.viewer.standalone;
 
 import ca.bkaw.mch.viewer.standalone.protocol.ClientboundPackets;
+import ca.bkaw.mch.viewer.standalone.protocol.PlayerConnection;
 
 import java.io.IOException;
 
@@ -10,6 +11,7 @@ import java.io.IOException;
  */
 public final class Commands {
     private static final String TP_USAGE = "Usage: /tp <x> <y> <z>";
+    private static final String GAMEMODE_USAGE = "Usage: /gamemode <survival|creative|adventure|spectator>";
     // The same limits as vanilla.
     private static final double MAX_HORIZONTAL = 30_000_000;
     private static final double MAX_VERTICAL = 20_000_000;
@@ -24,11 +26,28 @@ public final class Commands {
      */
     public static void handle(Player player, String command) throws IOException {
         String[] parts = command.trim().split("\\s+");
-        if (parts[0].equals("tp")) {
-            teleport(player, parts);
-        } else {
-            player.sendMessage("Unknown command: /" + parts[0]);
+        switch (parts[0]) {
+            case "tp" -> teleport(player, parts);
+            case "gamemode" -> changeGameMode(player, parts);
+            default -> player.sendMessage("Unknown command: /" + parts[0]);
         }
+    }
+
+    private static void changeGameMode(Player player, String[] parts) throws IOException {
+        int gameModeId = switch (parts.length == 2 ? parts[1] : "") {
+            case "0", "survival" -> 0;
+            case "1", "creative" -> 1;
+            case "2", "adventure" -> 2;
+            case "3", "spectator" -> 3;
+            default -> -1;
+        };
+        if (gameModeId == -1) {
+            player.sendMessage(GAMEMODE_USAGE);
+            return;
+        }
+        PlayerConnection connection = player.getConnection();
+        connection.getOutgoingPackets().sendGameMode(connection.getUuid(), gameModeId);
+        player.sendMessage("Game mode set to " + parts[1]);
     }
 
     private static void teleport(Player player, String[] parts) throws IOException {

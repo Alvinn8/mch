@@ -84,6 +84,7 @@ public class ServerboundPackets {
             case "minecraft:move_player_pos_rot" -> this.handleMovePlayerPosRot();
             case "minecraft:accept_teleportation" -> this.handleAcceptTeleportation(contentLength);
             case "minecraft:chat_command" -> this.handleChatCommand();
+            case "minecraft:change_game_mode" -> this.handleChangeGameMode();
             case "minecraft:player_input" -> this.handlePlayerInput();
             default -> {
                 return false;
@@ -297,6 +298,14 @@ public class ServerboundPackets {
     private void handleChatCommand() throws IOException {
         String command = this.input.readString();
         Commands.handle(this.connection.getPlayer(), command);
+    }
+
+    /**
+     * Sent when the player picks a game mode in the game mode switcher (F3 + F4).
+     */
+    private void handleChangeGameMode() throws IOException {
+        int gameModeId = this.input.readVarInt();
+        this.connection.getOutgoingPackets().sendGameMode(this.connection.getUuid(), gameModeId);
     }
 
     private void handlePlayerInput() throws IOException {

@@ -30,6 +30,10 @@ public class Player {
         this.chunkCache = chunkCache;
     }
 
+    public PlayerConnection getConnection() {
+        return this.connection;
+    }
+
     /**
      * Called when the client has moved.
      */
