@@ -49,6 +49,9 @@ public class PlayerConnection {
             } finally {
                 this.keepAliveThread.interrupt();
                 this.server.removePlayerConnection(this);
+                if (this.player != null) {
+                    this.player.close();
+                }
                 try {
                     socket.close();
                 } catch (IOException e) {

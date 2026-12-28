@@ -245,12 +245,7 @@ public class ServerboundPackets {
         this.connection.getOutgoingPackets().sendPlayerInfo(this.connection.getUuid(), this.connection.getUsername());
         this.connection.getOutgoingPackets().sendPlayerPosition();
         this.connection.getOutgoingPackets().sendGameEvent((byte) 13); // Start waiting for chunks
-        this.connection.getOutgoingPackets().sendSetCenterChunk(0, 0);
-        for (int x = -2; x <= 2; x++) {
-            for (int z = -2; z <= 2; z++) {
-                this.connection.getOutgoingPackets().sendChunkWithLight(x, z);
-            }
-        }
+        this.connection.getPlayer().startSendingChunks();
     }
 
     // ==========================

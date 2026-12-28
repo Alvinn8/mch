@@ -4,15 +4,12 @@ import ca.bkaw.mch.nbt.NbtByte;
 import ca.bkaw.mch.nbt.NbtCompound;
 import ca.bkaw.mch.nbt.NbtList;
 import ca.bkaw.mch.nbt.NbtString;
-import ca.bkaw.mch.nbt.NbtTag;
+import ca.bkaw.mch.viewer.standalone.ChunkCache;
 import ca.bkaw.mch.viewer.standalone.data.MinecraftData;
 import org.json.JSONObject;
 
 import java.io.ByteArrayOutputStream;
-import java.io.DataInputStream;
 import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -174,7 +171,7 @@ public class ClientboundPackets {
             out.writeVarInt(1); // Length of dimensions array
             out.writeString("minecraft:overworld"); // Dimension name
             out.writeVarInt(1); // Max players (unused by client)
-            out.writeVarInt(10); // View distance
+            out.writeVarInt(ChunkCache.VIEW_DISTANCE); // View distance
             out.writeVarInt(10); // Simulation distance
             out.writeBoolean(false); // Reduced debug info
             out.writeBoolean(true); // Show respawn screen
@@ -247,15 +244,21 @@ public class ClientboundPackets {
         });
     }
 
-    public void sendChunkWithLight(int chunkX, int chunkZ) throws IOException {
-        NbtCompound chunkNbt;
-        try (DataInputStream stream = new DataInputStream(Files.newInputStream(Path.of("/Users/Alvin/Downloads/chunk_0_0.nbt")))) {
-            chunkNbt = NbtTag.readCompound(stream);
-        }
-        EncodedChunk chunk = EncodedChunk.fromNbt(chunkNbt, this.connection.getData());
+    /**
+     * Tell the client to unload a chunk.
+     */
+    public void sendForgetChunk(int chunkX, int chunkZ) throws IOException {
+        this.sendPacket("minecraft:forget_level_chunk", out -> {
+            // The position is packed in a long, with z in the upper half.
+            out.writeInt(chunkZ);
+            out.writeInt(chunkX);
+        });
+    }
+
+    public void sendChunkWithLight(EncodedChunk chunk) throws IOException {
         this.sendPacket("minecraft:level_chunk_with_light", out -> {
-            out.writeInt(chunkX); // Chunk X
-            out.writeInt(chunkZ); // Chunk Z
+            out.writeInt(chunk.chunkX());
+            out.writeInt(chunk.chunkZ());
             out.writeVarInt(chunk.heightmaps().size()); // Length of heightmaps.
             for (Map.Entry<EncodedChunk.HeightmapType, long[]> heightmap : chunk.heightmaps().entrySet()) {
                 out.writeVarInt(heightmap.getKey().getId());

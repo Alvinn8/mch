@@ -2,6 +2,7 @@ package ca.bkaw.mch.viewer.standalone.protocol;
 
 import ca.bkaw.mch.nbt.NbtByte;
 import ca.bkaw.mch.nbt.NbtCompound;
+import ca.bkaw.mch.nbt.NbtInt;
 import ca.bkaw.mch.nbt.NbtList;
 import ca.bkaw.mch.nbt.NbtLongArray;
 import ca.bkaw.mch.nbt.NbtString;
@@ -23,11 +24,13 @@ import java.util.function.ToIntFunction;
  * The contents of a chunk, converted from how it is stored on disk to what the protocol
  * uses.
  *
+ * @param chunkX The x coordinate of the chunk.
+ * @param chunkZ The z coordinate of the chunk.
  * @param heightmaps The packed heights of each heightmap.
  * @param sections The encoded blocks and biomes of all sections, from bottom to top.
  * @param light The light of all sections.
  */
-public record EncodedChunk(Map<HeightmapType, long[]> heightmaps, byte[] sections, LightData light) {
+public record EncodedChunk(int chunkX, int chunkZ, Map<HeightmapType, long[]> heightmaps, byte[] sections, LightData light) {
     private static final String BIOME_REGISTRY = "minecraft:worldgen/biome";
     private static final String FALLBACK_BIOME = "minecraft:plains";
 
@@ -58,7 +61,13 @@ public record EncodedChunk(Map<HeightmapType, long[]> heightmaps, byte[] section
      * @return The encoded chunk.
      */
     public static EncodedChunk fromNbt(NbtCompound chunkNbt, MinecraftData data) throws IOException {
-        return new EncodedChunk(readHeightmaps(chunkNbt), encodeSections(chunkNbt, data), LightData.fromNbt(chunkNbt));
+        return new EncodedChunk(
+            ((NbtInt) chunkNbt.get("xPos")).getValue(),
+            ((NbtInt) chunkNbt.get("zPos")).getValue(),
+            readHeightmaps(chunkNbt),
+            encodeSections(chunkNbt, data),
+            LightData.fromNbt(chunkNbt)
+        );
     }
 
     /**
@@ -164,13 +173,19 @@ public record EncodedChunk(Map<HeightmapType, long[]> heightmaps, byte[] section
             throw new IllegalArgumentException("Invalid block state nbt: " + nbt);
         }
         NbtTag nameTag = nbtCompound.get("id");
+        NbtTag propertiesTag = nbtCompound.get("properties");
+        if (nbtCompound.get("Name") instanceof NbtString oldNameTag) {
+            // Chunks saved by older Minecraft versions use other names.
+            nameTag = oldNameTag;
+            propertiesTag = nbtCompound.get("Properties");
+        }
         if (nameTag == null) {
             // An NBT list can mix strings and compounds, but in such a case the strings
             // are wrapped in a compound with an empty name.
             nameTag = nbtCompound.get("");
         }
         Map<String, String> properties = new HashMap<>();
-        if (nbtCompound.get("properties") instanceof NbtCompound propertiesNbt) {
+        if (propertiesTag instanceof NbtCompound propertiesNbt) {
             for (Map.Entry<String, NbtTag> entry : propertiesNbt.entrySet()) {
                 properties.put(entry.getKey(), ((NbtString) entry.getValue()).getValue());
             }
