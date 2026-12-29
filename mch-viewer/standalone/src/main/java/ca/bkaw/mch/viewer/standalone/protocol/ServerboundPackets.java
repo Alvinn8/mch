@@ -84,6 +84,7 @@ public class ServerboundPackets {
             case "minecraft:move_player_pos_rot" -> this.handleMovePlayerPosRot();
             case "minecraft:accept_teleportation" -> this.handleAcceptTeleportation(contentLength);
             case "minecraft:chat_command" -> this.handleChatCommand();
+            case "minecraft:custom_click_action" -> this.handleClickAction();
             case "minecraft:change_game_mode" -> this.handleChangeGameMode();
             case "minecraft:player_input" -> this.handlePlayerInput();
             default -> {
@@ -174,15 +175,12 @@ public class ServerboundPackets {
                 hasVanillaPack = true;
             }
         }
-        ClientboundPackets outgoingPackets = this.connection.getOutgoingPackets();
         if (!hasVanillaPack) {
             // We only send the ids of registry entries, so the client must have the contents.
-            outgoingPackets.sendConfigurationDisconnect("Your client is missing the vanilla data for Minecraft " + data.getVersion());
+            this.connection.getOutgoingPackets().sendConfigurationDisconnect("Your client is missing the vanilla data for Minecraft " + data.getVersion());
             this.connection.close();
             return;
         }
-        outgoingPackets.sendRegistries();
-        outgoingPackets.sendTags();
         this.connection.openMenu();
     }
 

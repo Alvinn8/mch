@@ -112,13 +112,14 @@ public class ChunkCache implements AutoCloseable {
      * Get a chunk within {@link #VIEW_DISTANCE} of the center chunk.
      * <p>
      * The listener is called immediately if the chunk is cached, and otherwise from another
-     * thread when it has been loaded. It is never called if the chunk does not exist, or if
-     * the center moves too far away from the chunk before it has been loaded.
+     * thread when it has been loaded. It is never called if the center moves too far away from
+     * the chunk before it has been loaded, or if this chunk cache is closed.
      *
      * @param chunkPos The position of the chunk.
-     * @param onLoad The listener to call with the chunk.
+     * @param onLoad The listener to call with the chunk, or with null if the chunk does not
+     *               exist or could not be read.
      */
-    public void loadChunk(ChunkPos chunkPos, Consumer<Chunk> onLoad) {
+    public void loadChunk(ChunkPos chunkPos, Consumer<@Nullable Chunk> onLoad) {
         Optional<Chunk> chunk;
         synchronized (this) {
             if (this.closed || this.center == null || !chunkPos.isWithin(this.center, VIEW_DISTANCE)) {
@@ -131,7 +132,7 @@ public class ChunkCache implements AutoCloseable {
                 return;
             }
         }
-        chunk.ifPresent(onLoad);
+        onLoad.accept(chunk.orElse(null));
     }
 
     /**
@@ -186,17 +187,21 @@ public class ChunkCache implements AutoCloseable {
             System.err.println("Failed to read region " + regionPos.x + ", " + regionPos.z);
             e.printStackTrace();
         }
+        List<Consumer<Chunk>> missingListeners = new ArrayList<>();
         synchronized (this) {
             if (!stopped) {
                 // Remember the chunks that were not found, to not look for them again.
                 for (ChunkPos pos : wanted) {
-                    this.storeChunk(pos, Optional.empty());
+                    missingListeners.addAll(this.storeChunk(pos, Optional.empty()));
                 }
             }
             this.loadingRegions.remove(regionPos);
             // The center may have moved while reading, so that other chunks in the region
             // now are missing.
             this.loadMissingRegions();
+        }
+        for (Consumer<Chunk> listener : missingListeners) {
+            listener.accept(null);
         }
     }
 
@@ -282,10 +287,8 @@ public class ChunkCache implements AutoCloseable {
         synchronized (this) {
             chunkListeners = this.storeChunk(pos, Optional.ofNullable(chunk));
         }
-        if (chunk != null) {
-            for (Consumer<Chunk> listener : chunkListeners) {
-                listener.accept(chunk);
-            }
+        for (Consumer<Chunk> listener : chunkListeners) {
+            listener.accept(chunk);
         }
     }
 

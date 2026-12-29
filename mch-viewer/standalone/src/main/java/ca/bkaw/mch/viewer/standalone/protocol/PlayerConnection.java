@@ -1,9 +1,9 @@
 package ca.bkaw.mch.viewer.standalone.protocol;
 
-import ca.bkaw.mch.viewer.standalone.ChunkCache;
 import ca.bkaw.mch.viewer.standalone.Dialog;
 import ca.bkaw.mch.viewer.standalone.Player;
 import ca.bkaw.mch.viewer.standalone.Server;
+import ca.bkaw.mch.viewer.standalone.WorldView;
 import ca.bkaw.mch.viewer.standalone.data.MinecraftData;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -155,12 +155,18 @@ public class PlayerConnection {
     }
 
     /**
-     * Finish the configuration phase and enter the game.
-     *
-     * @param chunkCache The chunks to view. Closed when the player disconnects.
+     * Show a world to the player. Enters the game if the player is not already in it.
      */
-    public void enterGame(ChunkCache chunkCache) throws IOException {
-        this.player = new Player(this, chunkCache);
+    public void view(WorldView view) throws IOException {
+        if (this.player != null) {
+            this.player.changeView(view);
+            return;
+        }
+        this.player = new Player(this, view);
+        // Registries can only be sent before entering the game. They are sent after the
+        // player has chosen, so that they can depend on what is viewed.
+        this.outgoingPackets.sendRegistries();
+        this.outgoingPackets.sendTags();
         this.outgoingPackets.sendFinishConfiguration();
     }
 

@@ -1,5 +1,7 @@
 package ca.bkaw.mch.viewer.standalone;
 
+import ca.bkaw.mch.object.Reference20;
+import ca.bkaw.mch.object.commit.Commit;
 import ca.bkaw.mch.viewer.standalone.protocol.ClientboundPackets;
 import ca.bkaw.mch.viewer.standalone.protocol.PlayerConnection;
 
@@ -12,6 +14,7 @@ import java.io.IOException;
 public final class Commands {
     private static final String TP_USAGE = "Usage: /tp <x> <y> <z>";
     private static final String GAMEMODE_USAGE = "Usage: /gamemode <survival|creative|adventure|spectator>";
+    private static final String COMMIT_USAGE = "Usage: /commit [older|newer]";
     // The same limits as vanilla.
     private static final double MAX_HORIZONTAL = 30_000_000;
     private static final double MAX_VERTICAL = 20_000_000;
@@ -29,8 +32,36 @@ public final class Commands {
         switch (parts[0]) {
             case "tp" -> teleport(player, parts);
             case "gamemode" -> changeGameMode(player, parts);
+            case "commit" -> changeCommit(player, parts);
             default -> player.sendMessage("Unknown command: /" + parts[0]);
         }
+    }
+
+    private static void changeCommit(Player player, String[] parts) throws IOException {
+        WorldView view = player.getView();
+        if (parts.length == 1) {
+            new CommitMenu(view.repository(), view.trackedWorld()).open(player.getConnection());
+            return;
+        }
+        Reference20<Commit> commit;
+        switch (parts.length == 2 ? parts[1] : "") {
+            case "older" -> commit = view.commit().getPreviousCommit();
+            case "newer" -> commit = view.findNewerCommit();
+            default -> {
+                player.sendMessage(COMMIT_USAGE);
+                return;
+            }
+        }
+        if (commit == null) {
+            player.sendMessage("There is no " + parts[1] + " commit");
+            return;
+        }
+        WorldView newView = view.atCommit(commit);
+        if (newView == null) {
+            player.sendMessage("The " + parts[1] + " commit does not have this world");
+            return;
+        }
+        player.changeView(newView);
     }
 
     private static void changeGameMode(Player player, String[] parts) throws IOException {

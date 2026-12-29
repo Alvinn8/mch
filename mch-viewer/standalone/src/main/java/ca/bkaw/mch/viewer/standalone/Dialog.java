@@ -36,7 +36,10 @@ public record Dialog(String title, String message, List<Button> buttons) {
         return null;
     }
 
-    public NbtCompound toNbt() {
+    /**
+     * @param canClose Whether the player can close the dialog without clicking a button.
+     */
+    public NbtCompound toNbt(boolean canClose) {
         NbtCompound body = new NbtCompound();
         body.set("type", new NbtString("minecraft:plain_message"));
         body.set("contents", new NbtString(this.message));
@@ -60,7 +63,7 @@ public record Dialog(String title, String message, List<Button> buttons) {
         nbt.set("type", new NbtString("minecraft:multi_action"));
         nbt.set("title", new NbtString(this.title));
         nbt.set("body", body);
-        nbt.set("can_close_with_escape", new NbtByte((byte) 0));
+        nbt.set("can_close_with_escape", new NbtByte((byte) (canClose ? 1 : 0)));
         nbt.set("columns", new NbtInt(1));
         nbt.set("actions", new NbtList(NbtCompound.ID, actions));
         return nbt;

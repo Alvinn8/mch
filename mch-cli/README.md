@@ -105,6 +105,9 @@ Run `mch view` in the folder of the repository to start a Minecraft server
 that shows the world saved in the repository. Join it from Minecraft at `localhost`,
 choose which commit to view, and stop the server with Ctrl+C.
 
+While in the game, use `/commit older` and `/commit newer` to step between commits
+and see the changes in place, or `/commit` to choose from the list again.
+
 - `--port <port>` (`-p`) sets the port to listen on. The default is `25565`.
 - `--minecraft-version <version>` sets the Minecraft version to join with. The
   default is `26.3`.

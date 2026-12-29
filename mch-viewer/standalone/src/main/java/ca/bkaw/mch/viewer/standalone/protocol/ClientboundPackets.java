@@ -145,7 +145,13 @@ public class ClientboundPackets {
     }
 
     public void sendShowDialog(Dialog dialog) throws IOException {
-        this.sendPacket("minecraft:show_dialog", out -> out.writeNbt(dialog.toNbt()));
+        boolean inPlay = this.connection.getState() == ProtocolState.PLAY;
+        this.sendPacket("minecraft:show_dialog", out -> {
+            if (inPlay) {
+                out.writeVarInt(0); // The dialog is sent inline, not as a registry id.
+            }
+            out.writeNbt(dialog.toNbt(inPlay));
+        });
     }
 
     public void sendPlayLogin() throws IOException {
@@ -222,12 +228,13 @@ public class ClientboundPackets {
 
     public void sendCommands() throws IOException {
         this.sendPacket("minecraft:commands", out -> {
-            out.writeVarInt(5); // Length of nodes
+            out.writeVarInt(8); // Length of nodes
             // Node 0: root
             out.writeByte(0); // Flags. 0 = root node.
-            out.writeVarInt(2); // Length of children
+            out.writeVarInt(3); // Length of children
             out.writeVarInt(1);
             out.writeVarInt(3);
+            out.writeVarInt(5);
             // Node 1: tp
             out.writeByte(1); // Flags. 1 = literal node.
             out.writeVarInt(1); // Length of children
@@ -248,6 +255,20 @@ public class ClientboundPackets {
             out.writeVarInt(0); // Length of children
             out.writeString("gamemode");
             out.writeVarInt(this.connection.getData().getCommandArgumentTypeId("minecraft:gamemode"));
+            // Node 5: commit
+            out.writeByte(1 | 0x04);
+            out.writeVarInt(2); // Length of children
+            out.writeVarInt(6);
+            out.writeVarInt(7);
+            out.writeString("commit");
+            // Node 6: older
+            out.writeByte(1 | 0x04);
+            out.writeVarInt(0); // Length of children
+            out.writeString("older");
+            // Node 7: newer
+            out.writeByte(1 | 0x04);
+            out.writeVarInt(0); // Length of children
+            out.writeString("newer");
             // End of nodes
             out.writeVarInt(0); // Index of the root node
         });

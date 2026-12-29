@@ -148,12 +148,13 @@ public record Chunk(int chunkX, int chunkZ, Map<HeightmapType, long[]> heightmap
      * @return The chunk.
      */
     public static Chunk fromNbt(NbtCompound chunkNbt, MinecraftData data) {
+        List<Section> sections = readSections(chunkNbt, data);
         return new Chunk(
             ((NbtInt) chunkNbt.get("xPos")).getValue(),
             ((NbtInt) chunkNbt.get("zPos")).getValue(),
             readHeightmaps(chunkNbt),
-            readSections(chunkNbt, data),
-            LightData.fromNbt(chunkNbt)
+            sections,
+            LightData.fromNbt(chunkNbt, sections.size())
         );
     }
 

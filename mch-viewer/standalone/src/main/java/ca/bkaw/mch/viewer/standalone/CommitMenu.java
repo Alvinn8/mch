@@ -3,16 +3,12 @@ package ca.bkaw.mch.viewer.standalone;
 import ca.bkaw.mch.object.Reference20;
 import ca.bkaw.mch.object.commit.Commit;
 import ca.bkaw.mch.object.dimension.Dimension;
-import ca.bkaw.mch.object.world.World;
 import ca.bkaw.mch.repository.MchRepository;
 import ca.bkaw.mch.repository.TrackedWorld;
 import ca.bkaw.mch.viewer.standalone.protocol.PlayerConnection;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
-import java.time.Instant;
-import java.time.ZoneId;
-import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -22,8 +18,6 @@ import java.util.List;
 public class CommitMenu implements ViewerMenu {
     private static final String TITLE = "mch viewer";
     private static final int COMMITS_PER_PAGE = 50;
-    private static final DateTimeFormatter TIME_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
-        .withZone(ZoneId.systemDefault());
 
     private final MchRepository repository;
     private final TrackedWorld trackedWorld;
@@ -52,11 +46,12 @@ public class CommitMenu implements ViewerMenu {
         }
         Reference20<Commit> next = first;
         for (int i = 0; i < COMMITS_PER_PAGE && next != null; i++) {
-            Commit commit = next.resolve(this.repository);
+            Reference20<Commit> reference = next;
+            Commit commit = reference.resolve(this.repository);
             buttons.add(new Dialog.Button(
-                TIME_FORMAT.format(Instant.ofEpochMilli(commit.getTime())) + " " + commit.getMessage(),
-                next.getSha1().asHex(),
-                () -> this.viewCommit(connection, commit, page)
+                WorldView.describe(commit),
+                reference.getSha1().asHex(),
+                () -> this.viewCommit(connection, reference, page)
             ));
             next = commit.getPreviousCommit();
         }
@@ -67,13 +62,9 @@ public class CommitMenu implements ViewerMenu {
         connection.showDialog(page);
     }
 
-    private void viewCommit(PlayerConnection connection, Commit commit, Dialog page) throws IOException {
-        Reference20<World> world = commit.getWorldContainer().resolve(this.repository).getWorld(this.trackedWorld.getId());
-        Reference20<Dimension> dimension = world != null
-            ? world.resolve(this.repository).getDimension(Dimension.OVERWORLD)
-            : null;
-        if (dimension == null) {
-            // For example if the world was added to the repository after this commit.
+    private void viewCommit(PlayerConnection connection, Reference20<Commit> commit, Dialog page) throws IOException {
+        WorldView view = WorldView.of(this.repository, this.trackedWorld, Dimension.OVERWORLD, commit);
+        if (view == null) {
             connection.showDialog(new Dialog(
                 TITLE,
                 "This commit does not have the overworld of " + this.trackedWorld.getName(),
@@ -81,8 +72,6 @@ public class CommitMenu implements ViewerMenu {
             ));
             return;
         }
-        connection.enterGame(new ChunkCache(
-            this.repository, this.trackedWorld, Dimension.OVERWORLD, dimension.resolve(this.repository), connection.getData()
-        ));
+        connection.view(view);
     }
 }
