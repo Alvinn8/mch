@@ -22,7 +22,6 @@ import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.function.IntPredicate;
 
 /**
  * A chunk, with blocks and biomes converted to the ids that the protocol uses.
@@ -64,8 +63,8 @@ public record Chunk(int chunkX, int chunkZ, Map<HeightmapType, long[]> heightmap
      * @param y The y coordinate of the section, in sections.
      * @param blockStates The global ids of the block states.
      * @param biomes The global ids of the biomes.
-     * @param nonAirCount The number of blocks that are not air.
-     * @param fluidCount The number of blocks that have a fluid.
+     * @param hasBlocks Whether any block is not air.
+     * @param hasFluid Whether any block has a fluid.
      * @param unknownBlocks The original ids of blocks that do not exist in this version and
      *                      were replaced by a fallback, by their index in the palette of
      *                      the block states.
@@ -74,13 +73,17 @@ public record Chunk(int chunkX, int chunkZ, Map<HeightmapType, long[]> heightmap
         int y,
         PalettedContainer blockStates,
         PalettedContainer biomes,
-        int nonAirCount,
-        int fluidCount,
+        boolean hasBlocks,
+        boolean hasFluid,
         Map<Integer, String> unknownBlocks
     ) {
+        private static final int BLOCK_COUNT = 16 * 16 * 16;
+
         private void write(PacketOutputStream out, MinecraftData data) throws IOException {
-            out.writeShort(this.nonAirCount);
-            out.writeShort(this.fluidCount);
+            // The number of blocks that are not air, and the number that have a fluid. The
+            // client only checks if they are zero, so they do not have to be exact.
+            out.writeShort(this.hasBlocks ? BLOCK_COUNT : 0);
+            out.writeShort(this.hasFluid ? BLOCK_COUNT : 0);
             this.blockStates.write(out, data.getBlocksData().getStateCount());
             this.biomes.write(out, data.getSynchronizedRegistries().get(BIOME_REGISTRY).size());
         }
@@ -216,23 +219,10 @@ public record Chunk(int chunkX, int chunkZ, Map<HeightmapType, long[]> heightmap
             ((NbtByte) sectionNbt.get("Y")).getValue(),
             blockStates,
             biomes,
-            count(blockStates, id -> !blocksData.isAir(id)),
-            count(blockStates, blocksData::hasFluid),
+            !Arrays.stream(blockPalette).allMatch(blocksData::isAir),
+            Arrays.stream(blockPalette).anyMatch(blocksData::hasFluid),
             Map.copyOf(unknownBlocks)
         );
-    }
-
-    /**
-     * Count the entries in a container that have a global id matching the predicate.
-     */
-    private static int count(PalettedContainer container, IntPredicate predicate) {
-        int count = 0;
-        for (int i = 0; i < container.size(); i++) {
-            if (predicate.test(container.get(i))) {
-                count++;
-            }
-        }
-        return count;
     }
 
     /**

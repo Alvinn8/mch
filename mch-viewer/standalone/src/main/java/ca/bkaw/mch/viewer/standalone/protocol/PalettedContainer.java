@@ -56,13 +56,6 @@ public class PalettedContainer {
     }
 
     /**
-     * Get the number of entries in the container.
-     */
-    public int size() {
-        return this.type.size;
-    }
-
-    /**
      * Get the global id of the entry at an index.
      */
     public int get(int index) {
