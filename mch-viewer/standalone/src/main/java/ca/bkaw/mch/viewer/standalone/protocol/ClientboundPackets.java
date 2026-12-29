@@ -1,17 +1,14 @@
 package ca.bkaw.mch.viewer.standalone.protocol;
 
-import ca.bkaw.mch.nbt.NbtByte;
-import ca.bkaw.mch.nbt.NbtCompound;
-import ca.bkaw.mch.nbt.NbtList;
 import ca.bkaw.mch.nbt.NbtString;
 import ca.bkaw.mch.viewer.standalone.ChunkCache;
 import ca.bkaw.mch.viewer.standalone.Chunk;
+import ca.bkaw.mch.viewer.standalone.Dialog;
 import ca.bkaw.mch.viewer.standalone.data.MinecraftData;
 import org.json.JSONObject;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -55,7 +52,7 @@ public class ClientboundPackets {
         players.put("online", 0);
         json.put("players", players);
         JSONObject description = new JSONObject();
-        description.put("text", "MCH Viewer");
+        description.put("text", "mch viewer");
         json.put("description", description);
         this.sendPacket("minecraft:status_response", out -> out.writeString(json.toString()));
     }
@@ -147,23 +144,8 @@ public class ClientboundPackets {
         });
     }
 
-    public void sendShowDialog() throws IOException {
-        this.sendPacket("minecraft:show_dialog", out -> {
-            NbtCompound nbt = new NbtCompound();
-            nbt.set("type", new NbtString("minecraft:multi_action"));
-            nbt.set("title", new NbtString("MCH Viewer"));
-            nbt.set("can_close_with_escape", new NbtByte((byte) 0));
-            List<NbtCompound> actions = new ArrayList<>();
-            NbtCompound action = new NbtCompound();
-            action.set("label", new NbtString("Hello, world!"));
-            NbtCompound actionValue = new NbtCompound();
-            actionValue.set("type", new NbtString("custom"));
-            actionValue.set("id", new NbtString("mch:hello_world"));
-            action.set("action", actionValue);
-            actions.add(action);
-            nbt.set("actions", new NbtList(NbtCompound.ID, actions.toArray(NbtCompound[]::new)));
-            out.writeNbt(nbt);
-        });
+    public void sendShowDialog(Dialog dialog) throws IOException {
+        this.sendPacket("minecraft:show_dialog", out -> out.writeNbt(dialog.toNbt()));
     }
 
     public void sendPlayLogin() throws IOException {

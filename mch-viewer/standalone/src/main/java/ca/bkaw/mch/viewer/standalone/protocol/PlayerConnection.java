@@ -1,5 +1,7 @@
 package ca.bkaw.mch.viewer.standalone.protocol;
 
+import ca.bkaw.mch.viewer.standalone.ChunkCache;
+import ca.bkaw.mch.viewer.standalone.Dialog;
 import ca.bkaw.mch.viewer.standalone.Player;
 import ca.bkaw.mch.viewer.standalone.Server;
 import ca.bkaw.mch.viewer.standalone.data.MinecraftData;
@@ -26,6 +28,7 @@ public class PlayerConnection {
     private volatile ProtocolState state = ProtocolState.HANDSHAKE;
     private @Nullable UUID uuid;
     private @Nullable String username;
+    private @Nullable Dialog dialog;
     private @Nullable Player player;
 
     public PlayerConnection(Server server, Socket socket, MinecraftData data) throws IOException {
@@ -131,11 +134,34 @@ public class PlayerConnection {
     }
 
     /**
-     * Called when the player has finished the configuration phase and is ready
-     * to enter the game.
+     * Let the player choose what to view.
      */
-    public void createPlayer() {
-        this.player = this.server.createPlayer(this);
+    public void openMenu() throws IOException {
+        this.server.getMenu().open(this);
+    }
+
+    public void showDialog(Dialog dialog) throws IOException {
+        this.dialog = dialog;
+        this.outgoingPackets.sendShowDialog(dialog);
+    }
+
+    public void handleDialogClick(String clickActionId) throws IOException {
+        Dialog.Button button = this.dialog != null ? this.dialog.getClickedButton(clickActionId) : null;
+        if (button != null) {
+            // The client closes the dialog when a button is clicked.
+            this.dialog = null;
+            button.action().run();
+        }
+    }
+
+    /**
+     * Finish the configuration phase and enter the game.
+     *
+     * @param chunkCache The chunks to view. Closed when the player disconnects.
+     */
+    public void enterGame(ChunkCache chunkCache) throws IOException {
+        this.player = new Player(this, chunkCache);
+        this.outgoingPackets.sendFinishConfiguration();
     }
 
     public @NotNull Player getPlayer() {

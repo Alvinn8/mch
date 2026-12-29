@@ -183,7 +183,7 @@ public class ServerboundPackets {
         }
         outgoingPackets.sendRegistries();
         outgoingPackets.sendTags();
-        outgoingPackets.sendShowDialog();
+        this.connection.openMenu();
     }
 
     private void handleClientInformation() throws IOException {
@@ -236,14 +236,11 @@ public class ServerboundPackets {
         System.out.println("Click Action packet received:");
         System.out.println("ID: " + id);
         System.out.println("Payload Length: " + payloadLength);
-        if (id.equals("mch:hello_world")) {
-            this.connection.getOutgoingPackets().sendFinishConfiguration();
-        }
+        this.connection.handleDialogClick(id);
     }
 
     private void handleFinishConfigurationAck() throws IOException {
         this.connection.setState(ProtocolState.PLAY);
-        this.connection.createPlayer();
         this.connection.getOutgoingPackets().sendPlayLogin();
         this.connection.getOutgoingPackets().sendEntityEvent(1, 26); // 1 = player entity id, 26 = op permission level 2
         this.connection.getOutgoingPackets().sendPlayerInfo(this.connection.getUuid(), this.connection.getUsername());

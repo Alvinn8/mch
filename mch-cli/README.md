@@ -103,7 +103,7 @@ change the viewed commits, you can use [mch-viewer](../mch-viewer/fabric/README.
 ## Viewing the world in-game (`mch view`)
 Run `mch view` in the folder of the repository to start a Minecraft server
 that shows the world saved in the repository. Join it from Minecraft at `localhost`,
-and stop the server with Ctrl+C.
+choose which commit to view, and stop the server with Ctrl+C.
 
 - `--port <port>` (`-p`) sets the port to listen on. The default is `25565`.
 - `--minecraft-version <version>` sets the Minecraft version to join with. The

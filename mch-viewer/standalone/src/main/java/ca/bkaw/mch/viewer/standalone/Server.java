@@ -7,17 +7,16 @@ import java.io.IOException;
 import java.net.ServerSocket;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.function.Function;
 
 public class Server {
     private final ServerSocket serverSocket;
     private final MinecraftData data;
-    private final Function<MinecraftData, ChunkCache> chunkCacheFactory;
+    private final ViewerMenu menu;
     private final List<PlayerConnection> connections = new ArrayList<>();
 
-    public Server(int port, MinecraftData data, Function<MinecraftData, ChunkCache> chunkCacheFactory) throws IOException {
+    public Server(int port, MinecraftData data, ViewerMenu menu) throws IOException {
         this.data = data;
-        this.chunkCacheFactory = chunkCacheFactory;
+        this.menu = menu;
         this.serverSocket = new ServerSocket(port);
     }
 
@@ -37,11 +36,11 @@ public class Server {
         return this.data;
     }
 
-    public void removePlayerConnection(PlayerConnection connection) {
-        this.connections.remove(connection);
+    public ViewerMenu getMenu() {
+        return this.menu;
     }
 
-    public Player createPlayer(PlayerConnection connection) {
-        return new Player(connection, this.chunkCacheFactory.apply(this.data));
+    public void removePlayerConnection(PlayerConnection connection) {
+        this.connections.remove(connection);
     }
 }
