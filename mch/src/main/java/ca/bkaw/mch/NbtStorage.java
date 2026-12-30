@@ -3,6 +3,7 @@ package ca.bkaw.mch;
 import ca.bkaw.mch.nbt.NbtCompound;
 import ca.bkaw.mch.nbt.NbtTag;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.io.DataInput;
 import java.io.DataOutput;
@@ -36,6 +37,22 @@ public class NbtStorage {
             int versionNumber = dataInput.readInt();
             NbtCompound nbt = NbtTag.readCompound(dataInput);
             this.set(versionNumber, nbt);
+        }
+    }
+
+
+    /**
+     * Skip past a serialized {@link NbtStorage}.
+     *
+     * @param dataInput The data input to skip in.
+     * @throws IOException If an I/O error occurs.
+     */
+    public static void skip(DataInput dataInput) throws IOException {
+        MchVersion.validate(dataInput.readInt(), 2);
+        int size = dataInput.readInt();
+        for (int i = 0; i < size; i++) {
+            dataInput.readInt(); // Version number
+            NbtTag.skipTag(dataInput);
         }
     }
 

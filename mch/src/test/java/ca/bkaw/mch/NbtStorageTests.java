@@ -67,6 +67,21 @@ public class NbtStorageTests {
         assertEquals("test2", str2.getValue());
     }
 
+    @Test
+    public void skipTag() throws IOException {
+        // Has every type of tag
+        NbtCompound nbt = TestUtils.readUncompressed1();
+        ByteArrayOutputStream outBytes = new ByteArrayOutputStream();
+        DataOutputStream output = new DataOutputStream(outBytes);
+        NbtTag.writeTag(output, nbt, "name");
+        output.writeInt(42);
+
+        DataInputStream input = new DataInputStream(new ByteArrayInputStream(outBytes.toByteArray()));
+        NbtTag.skipTag(input);
+        assertEquals(42, input.readInt());
+        assertEquals(0, input.available());
+    }
+
     private NbtCompound copyNbt(NbtCompound nbt) throws IOException {
         ByteArrayOutputStream outBytes = new ByteArrayOutputStream();
         DataOutputStream dataOutput = new DataOutputStream(outBytes);

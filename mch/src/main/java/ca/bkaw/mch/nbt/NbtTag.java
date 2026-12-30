@@ -125,6 +125,63 @@ public interface NbtTag {
     }
 
     /**
+     * Skip past a tag, without creating objects for its content.
+     * <p>
+     * Skips exactly what {@link #readTag(DataInput)} would have read.
+     *
+     * @param dataInput The data input to skip in.
+     * @throws IOException If an I/O error occurs.
+     */
+    static void skipTag(DataInput dataInput) throws IOException {
+        byte tagId = dataInput.readByte();
+        skipBytes(dataInput, dataInput.readUnsignedShort()); // Name
+        skipContent(dataInput, tagId);
+    }
+
+    /**
+     * Skip past what {@link #read(DataInput)} reads for a type of tag.
+     */
+    private static void skipContent(DataInput dataInput, byte tagId) throws IOException {
+        switch (tagId) {
+            case NbtByte.ID -> skipBytes(dataInput, Byte.BYTES);
+            case NbtShort.ID -> skipBytes(dataInput, Short.BYTES);
+            case NbtInt.ID, NbtFloat.ID -> skipBytes(dataInput, Integer.BYTES);
+            case NbtLong.ID, NbtDouble.ID -> skipBytes(dataInput, Long.BYTES);
+            case NbtByteArray.ID -> skipBytes(dataInput, dataInput.readInt());
+            case NbtIntArray.ID -> skipBytes(dataInput, (long) dataInput.readInt() * Integer.BYTES);
+            case NbtLongArray.ID -> skipBytes(dataInput, (long) dataInput.readInt() * Long.BYTES);
+            case NbtString.ID -> skipBytes(dataInput, dataInput.readUnsignedShort());
+            case NbtList.ID -> {
+                byte listTypeId = dataInput.readByte();
+                int size = dataInput.readInt();
+                for (int i = 0; i < size; i++) {
+                    skipContent(dataInput, listTypeId);
+                }
+            }
+            case NbtCompound.ID -> {
+                byte childId;
+                while ((childId = dataInput.readByte()) != NbtEnd.ID) {
+                    skipBytes(dataInput, dataInput.readUnsignedShort()); // Name
+                    skipContent(dataInput, childId);
+                }
+            }
+            default -> throw new IllegalArgumentException("Cannot skip nbt tag type id: " + tagId);
+        }
+    }
+
+    private static void skipBytes(DataInput dataInput, long count) throws IOException {
+        while (count > 0) {
+            int skipped = dataInput.skipBytes((int) Math.min(count, Integer.MAX_VALUE));
+            if (skipped == 0) {
+                // Skipping may stop early for no reason. Throws if this is the end.
+                dataInput.readByte();
+                skipped = 1;
+            }
+            count -= skipped;
+        }
+    }
+
+    /**
      * Write a named nbt tag.
      *
      * @param dataOutput The data output to write to.

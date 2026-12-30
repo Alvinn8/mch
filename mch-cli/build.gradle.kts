@@ -15,6 +15,7 @@ repositories {
 dependencies {
     implementation(project(":mch"))
     implementation(project(":mch-hub-server"))
+    implementation(project(":mch-viewer-standalone"))
     compileOnly("org.jetbrains:annotations:${property("jetbrains_annotations_version")}")
     implementation("com.google.inject:guice:${property("guice_version")}")
     implementation("com.google.guava:guava:${property("guava_version")}")

@@ -1,5 +1,6 @@
 .gradle
 run
+minecraft-data
 research-data
 
 ### IntelliJ IDEA ###
