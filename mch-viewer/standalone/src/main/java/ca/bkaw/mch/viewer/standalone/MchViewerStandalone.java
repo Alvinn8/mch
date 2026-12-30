@@ -10,26 +10,6 @@ import java.nio.file.Path;
 public class MchViewerStandalone {
     public static final String DEFAULT_MINECRAFT_VERSION = "26.3";
     public static final int DEFAULT_PORT = 25565;
-    private static final Path MINECRAFT_DATA_PATH = Path.of("minecraft-data");
-
-    /**
-     * Arguments: {@code [minecraft version] [repository path] [world name]}
-     */
-    public static void main(String[] args) {
-        try {
-            String version = args.length > 0 ? args[0] : DEFAULT_MINECRAFT_VERSION;
-            Path repositoryPath = Path.of(args.length > 1 ? args[1] : ".").toAbsolutePath().normalize();
-            String worldName = args.length > 2 ? args[2] : null;
-            MchRepository repository = MchRepository.of(repositoryPath);
-            if (!repository.exists()) {
-                throw new IOException("There is no mch repository in " + repositoryPath);
-            }
-            repository.readConfiguration();
-            start(repository, worldName, DEFAULT_PORT, version, MINECRAFT_DATA_PATH);
-        } catch (IOException e) {
-            throw new RuntimeException(e);
-        }
-    }
 
     /**
      * Start a server for viewing the commits of a repository. Does not return while the

@@ -1,13 +1,8 @@
 plugins {
-    application
-    id("com.gradleup.shadow") version "9.3.0"
+    `maven-publish`
 }
 
 version = property("mch_viewer_standalone_version") as String
-
-application {
-    mainClass.set("ca.bkaw.mch.viewer.standalone.MchViewerStandalone")
-}
 
 repositories {
     mavenLocal()
@@ -15,13 +10,31 @@ repositories {
 }
 
 dependencies {
-    implementation(project(":mch"))
+    api(project(":mch"))
     implementation("org.slf4j:slf4j-api:${property("slf4j_version")}")
     implementation("org.json:json:${property("org_json_version")}")
     compileOnly("org.jetbrains:annotations:${property("jetbrains_annotations_version")}")
 }
 
+publishing {
+    publications.create<MavenPublication>("maven") {
+        from(components["java"])
+    }
 
-tasks.shadowJar {
-    archiveFileName = "mch-viewer-standalone-all-${version}.jar"
+    repositories {
+        maven {
+            val isSnapshot = version.toString().endsWith("-SNAPSHOT")
+            url = uri(
+                if (isSnapshot) {
+                    "https://maven.bkaw.ca/repository/maven-snapshots/"
+                } else {
+                    "https://maven.bkaw.ca/repository/maven-releases/"
+                }
+            )
+            credentials {
+                username = System.getenv("MAVEN_USERNAME")
+                password = System.getenv("MAVEN_PASSWORD")
+            }
+        }
+    }
 }
