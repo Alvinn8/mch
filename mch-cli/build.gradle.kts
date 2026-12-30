@@ -38,5 +38,7 @@ tasks.jar {
         // TODO when https://github.com/luben/zstd-jni/issues/371 is resolved
         //  replace this with a more specific module name.
         attributes("Enable-Native-Access" to "ALL-UNNAMED")
+        // Shown by the version command
+        attributes("Implementation-Version" to project.version)
     }
 }
