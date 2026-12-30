@@ -8,16 +8,23 @@ import java.util.UUID;
 
 public class ServerboundPackets {
     private final PlayerConnection connection;
-    private final PacketInputStream input;
+    private PacketInputStream input; // For the packet that is being handled
     private int clientProtocolVersion;
 
-    public ServerboundPackets(PlayerConnection connection, PacketInputStream input) {
+    public ServerboundPackets(PlayerConnection connection) {
         this.connection = connection;
-        this.input = input;
     }
 
-    public boolean handlePacket(String packetName, int contentLength) throws IOException {
-        // contentLength = length of packet contents, excluding the packet ID and length itself.
+    /**
+     * Handle a packet.
+     *
+     * @param packetName The name of the packet.
+     * @param packet The packet, after the packet id.
+     * @return Whether it is a packet that we handle.
+     */
+    public boolean handlePacket(String packetName, PacketInputStream packet) throws IOException {
+        this.input = packet;
+        int contentLength = packet.available(); // The entire packet is in memory.
         return switch (this.connection.getState()) {
             case HANDSHAKE -> this.handleHandshakePacket(packetName);
             case STATUS -> this.handleStatusPacket(packetName);
@@ -150,6 +157,7 @@ public class ServerboundPackets {
             return;
         }
         this.connection.setProfile(uuid, username);
+        this.connection.getOutgoingPackets().sendLoginCompression();
         this.connection.getOutgoingPackets().sendLoginSuccess(uuid, username);
     }
 

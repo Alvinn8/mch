@@ -16,12 +16,12 @@ import java.util.UUID;
 public class ClientboundPackets {
     private final int DEFAULT_GAMEMODE = 3; // 3 = spectator
     private final PlayerConnection connection;
-    private final PacketOutputStream output;
+    private final PacketFraming framing;
     private boolean finishingConfiguration;
 
-    public ClientboundPackets(PlayerConnection connection, PacketOutputStream output) {
+    public ClientboundPackets(PlayerConnection connection, PacketFraming framing) {
         this.connection = connection;
-        this.output = output;
+        this.framing = framing;
     }
 
     @FunctionalInterface
@@ -36,9 +36,7 @@ public class ClientboundPackets {
         buffer.writeVarInt(packetId);
         writer.write(buffer);
 
-        this.output.writeVarInt(bytes.size());
-        bytes.writeTo(this.output);
-        this.output.flush();
+        this.framing.writePacket(bytes);
     }
 
     public void sendStatusResponse() throws IOException {
@@ -59,6 +57,14 @@ public class ClientboundPackets {
 
     public void sendStatusPong(long payload) throws IOException {
         this.sendPacket("minecraft:pong_response", out -> out.writeLong(payload));
+    }
+
+    /**
+     * Enable compression. Everything that is sent and received after this packet uses it.
+     */
+    public synchronized void sendLoginCompression() throws IOException {
+        this.sendPacket("minecraft:login_compression", out -> out.writeVarInt(PacketFraming.COMPRESSION_THRESHOLD));
+        this.framing.enableCompression();
     }
 
     public void sendLoginSuccess(UUID uuid, String username) throws IOException {

@@ -21,8 +21,7 @@ public class PlayerConnection {
     private final MinecraftData data;
     private final Thread thread;
     private final Thread keepAliveThread;
-    private final PacketInputStream input;
-    private final PacketOutputStream output;
+    private final PacketFraming framing;
     private final ServerboundPackets incomingPackets;
     private final ClientboundPackets outgoingPackets;
     private volatile ProtocolState state = ProtocolState.HANDSHAKE;
@@ -35,10 +34,9 @@ public class PlayerConnection {
         this.server = server;
         this.socket = socket;
         this.data = data;
-        this.input = new PacketInputStream(socket.getInputStream(), data);
-        this.output = new PacketOutputStream(socket.getOutputStream(), data);
-        this.incomingPackets = new ServerboundPackets(this, this.input);
-        this.outgoingPackets = new ClientboundPackets(this, this.output);
+        this.framing = new PacketFraming(socket.getInputStream(), socket.getOutputStream(), data);
+        this.incomingPackets = new ServerboundPackets(this);
+        this.outgoingPackets = new ClientboundPackets(this, this.framing);
         socket.setSoTimeout(READ_TIMEOUT_MILLIS);
         String address = socket.getInetAddress() + ":" + socket.getPort();
         this.keepAliveThread = Thread.ofVirtual().name("keep-alive-" + address).unstarted(this::runKeepAlive);
@@ -78,14 +76,12 @@ public class PlayerConnection {
     }
 
     private void handleInput() throws IOException {
-        int packetLength = this.input.readVarInt();
-        int packetId = this.input.readVarInt();
+        PacketInputStream packet = this.framing.readPacket();
+        int packetId = packet.readVarInt();
         String packetName = this.data.getServerboundPacketName(this.state, packetId);
-        // System.out.println("Received packet " + packetName + " with ID: " + packetId + " and length: " + packetLength);
-        int contentLength = packetLength - this.input.byteSizeOfVarInt(packetId);
-        if (packetName == null || !this.incomingPackets.handlePacket(packetName, contentLength)) {
+        // System.out.println("Received packet " + packetName + " with ID: " + packetId + " and length: " + packet.available());
+        if (packetName == null || !this.incomingPackets.handlePacket(packetName, packet)) {
             System.out.println("Unhandled packet: " + packetName + " with ID: " + packetId);
-            this.input.skipNBytes(contentLength);
         }
     }
 
