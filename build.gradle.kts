@@ -1,6 +1,5 @@
 import java.net.HttpURLConnection
 import java.net.URI
-import java.util.Base64
 
 plugins {
     java
@@ -60,12 +59,6 @@ fun isPublished(repository: MavenArtifactRepository, publication: MavenPublicati
     connection.requestMethod = "HEAD"
     connection.connectTimeout = 30_000
     connection.readTimeout = 30_000
-    val username = repository.credentials.username
-    val password = repository.credentials.password
-    if (username != null && password != null) {
-        val credentials = Base64.getEncoder().encodeToString("$username:$password".toByteArray())
-        connection.setRequestProperty("Authorization", "Basic $credentials")
-    }
     return when (val status = connection.responseCode) {
         200 -> true
         404 -> false
