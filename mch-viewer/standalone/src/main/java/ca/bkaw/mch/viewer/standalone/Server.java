@@ -2,6 +2,8 @@ package ca.bkaw.mch.viewer.standalone;
 
 import ca.bkaw.mch.viewer.standalone.data.MinecraftData;
 import ca.bkaw.mch.viewer.standalone.protocol.PlayerConnection;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
 import java.net.ServerSocket;
@@ -9,6 +11,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class Server {
+    private static final Logger LOGGER = LoggerFactory.getLogger(Server.class);
+
     private final ServerSocket serverSocket;
     private final MinecraftData data;
     private final ViewerMenu menu;
@@ -21,13 +25,13 @@ public class Server {
     }
 
     public void start() {
-        System.out.println("Server started on port " + this.serverSocket.getLocalPort());
+        LOGGER.info("Server started on port " + this.serverSocket.getLocalPort());
         while (true) {
             try {
                 PlayerConnection connection = new PlayerConnection(this, serverSocket.accept(), this.data);
                 this.connections.add(connection);
             } catch (IOException e) {
-                e.printStackTrace();
+                LOGGER.error("Failed to accept a connection", e);
             }
         }
     }

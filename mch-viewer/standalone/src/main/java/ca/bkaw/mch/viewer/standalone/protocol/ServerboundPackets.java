@@ -2,11 +2,15 @@ package ca.bkaw.mch.viewer.standalone.protocol;
 
 import ca.bkaw.mch.viewer.standalone.Commands;
 import ca.bkaw.mch.viewer.standalone.data.MinecraftData;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
 import java.util.UUID;
 
 public class ServerboundPackets {
+    private static final Logger LOGGER = LoggerFactory.getLogger(ServerboundPackets.class);
+
     private final PlayerConnection connection;
     private PacketInputStream input; // For the packet that is being handled
     private int clientProtocolVersion;
@@ -112,11 +116,10 @@ public class ServerboundPackets {
         int serverPort = this.input.readUnsignedShort();
         int intent = this.input.readVarInt();
 
-        System.out.println("Handshake packet received:");
-        System.out.println("Protocol Version: " + protocolVersion);
-        System.out.println("Server Address: " + serverAddress);
-        System.out.println("Server Port: " + serverPort);
-        System.out.println("Intent: " + intent);
+        LOGGER.debug(
+            "Handshake: protocol version {}, server address {}, server port {}, intent {}",
+            protocolVersion, serverAddress, serverPort, intent
+        );
 
         // Update the connection state based on the next state
         if (intent == 1) {
@@ -124,7 +127,7 @@ public class ServerboundPackets {
         } else if (intent == 2) {
             this.connection.setState(ProtocolState.LOGIN);
         } else {
-            System.out.println("Unknown next state: " + intent);
+            LOGGER.debug("Unknown handshake intent {}", intent);
         }
     }
 
@@ -157,6 +160,7 @@ public class ServerboundPackets {
             return;
         }
         this.connection.setProfile(uuid, username);
+        LOGGER.info("{} connected", username);
         this.connection.getOutgoingPackets().sendLoginCompression();
         this.connection.getOutgoingPackets().sendLoginSuccess(uuid, username);
     }
@@ -203,31 +207,24 @@ public class ServerboundPackets {
         boolean allowServerListings = this.input.readBoolean();
         int particleStatus = this.input.readVarInt();
 
-        System.out.println("Client Information packet received:");
-        System.out.println("Language: " + locale);
-        System.out.println("View Distance: " + viewDistance);
-        System.out.println("Chat Mode: " + chatMode);
-        System.out.println("Chat Colors: " + chatColors);
-        System.out.println("Skin Parts: " + skinParts);
-        System.out.println("Main Hand: " + mainHand);
-        System.out.println("Enable Text Filtering: " + enableTextFiltering);
-        System.out.println("Allow Server Listings: " + allowServerListings);
-        System.out.println("Particle Status: " + particleStatus);
+        LOGGER.debug(
+            "Client information: language {}, view distance {}, chat mode {}, chat colors {}, skin parts {}, "
+                + "main hand {}, text filtering {}, allow server listings {}, particle status {}",
+            locale, viewDistance, chatMode, chatColors, skinParts,
+            mainHand, enableTextFiltering, allowServerListings, particleStatus
+        );
     }
 
     private void handleCustomPayload(int contentLength) throws IOException {
         String channel = this.input.readString();
         if (channel.equals("minecraft:brand")) {
             String brand = this.input.readString();
-            System.out.println("Client Brand: " + brand);
+            LOGGER.debug("Client brand: {}", brand);
             return;
         }
         byte[] data = new byte[contentLength - this.input.byteSizeOfString(channel)];
         this.input.readFully(data);
-
-        System.out.println("Plugin Message packet received:");
-        System.out.println("Channel: " + channel);
-        System.out.println("Data Length: " + data.length);
+        LOGGER.debug("Plugin message: channel {}, data length {}", channel, data.length);
     }
 
     private void handleKeepAlive() throws IOException {
@@ -239,9 +236,7 @@ public class ServerboundPackets {
         int payloadLength = this.input.readVarInt();
         byte[] payload = new byte[payloadLength];
         this.input.readFully(payload);
-        System.out.println("Click Action packet received:");
-        System.out.println("ID: " + id);
-        System.out.println("Payload Length: " + payloadLength);
+        LOGGER.debug("Click action: id {}, payload length {}", id, payloadLength);
         this.connection.handleDialogClick(id);
     }
 

@@ -7,6 +7,8 @@ import ca.bkaw.mch.repository.MchRepository;
 import ca.bkaw.mch.repository.TrackedWorld;
 import ca.bkaw.mch.viewer.standalone.data.MinecraftData;
 import org.jetbrains.annotations.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
 import java.util.ArrayList;
@@ -31,6 +33,8 @@ import java.util.function.Consumer;
  * This class is thread safe.
  */
 public class ChunkCache implements AutoCloseable {
+    private static final Logger LOGGER = LoggerFactory.getLogger(ChunkCache.class);
+
     /**
      * The distance from the center, in chunks, where chunks can be requested.
      */
@@ -184,8 +188,7 @@ public class ChunkCache implements AutoCloseable {
         } catch (StopVisitException e) {
             stopped = true;
         } catch (IOException | RuntimeException e) {
-            System.err.println("Failed to read region " + regionPos.x + ", " + regionPos.z);
-            e.printStackTrace();
+            LOGGER.error("Failed to read region {}, {}", regionPos.x, regionPos.z, e);
         }
         List<Consumer<Chunk>> missingListeners = new ArrayList<>();
         synchronized (this) {
@@ -280,8 +283,7 @@ public class ChunkCache implements AutoCloseable {
             chunk = Chunk.fromNbt(chunkStorage.restore(versionNumber).nbt(), this.data);
         } catch (RuntimeException e) {
             // Other chunks in the region can still be read.
-            System.err.println("Failed to restore chunk " + pos.x() + ", " + pos.z());
-            e.printStackTrace();
+            LOGGER.error("Failed to restore chunk {}, {}", pos.x(), pos.z(), e);
         }
         List<Consumer<Chunk>> chunkListeners;
         synchronized (this) {

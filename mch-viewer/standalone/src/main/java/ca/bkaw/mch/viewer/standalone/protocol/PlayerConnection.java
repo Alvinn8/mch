@@ -7,12 +7,15 @@ import ca.bkaw.mch.viewer.standalone.WorldView;
 import ca.bkaw.mch.viewer.standalone.data.MinecraftData;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
 import java.net.Socket;
 import java.util.UUID;
 
 public class PlayerConnection {
+    private static final Logger LOGGER = LoggerFactory.getLogger(PlayerConnection.class);
     private static final int KEEP_ALIVE_INTERVAL_MILLIS = 15_000;
     private static final int READ_TIMEOUT_MILLIS = 30_000;
 
@@ -46,7 +49,7 @@ public class PlayerConnection {
                     this.handleInput();
                 }
             } catch (IOException e) {
-                System.out.println("PlayerConnection closed: " + address + " (" + e + ")");
+                LOGGER.info("Connection closed: {} ({})", address, e.toString());
             } finally {
                 this.keepAliveThread.interrupt();
                 this.server.removePlayerConnection(this);
@@ -56,7 +59,7 @@ public class PlayerConnection {
                 try {
                     socket.close();
                 } catch (IOException e) {
-                    e.printStackTrace();
+                    LOGGER.warn("Failed to close the connection {}", address, e);
                 }
             }
         });
@@ -79,9 +82,9 @@ public class PlayerConnection {
         PacketInputStream packet = this.framing.readPacket();
         int packetId = packet.readVarInt();
         String packetName = this.data.getServerboundPacketName(this.state, packetId);
-        // System.out.println("Received packet " + packetName + " with ID: " + packetId + " and length: " + packet.available());
+        LOGGER.trace("Received packet {} with id {} and length {}", packetName, packetId, packet.available());
         if (packetName == null || !this.incomingPackets.handlePacket(packetName, packet)) {
-            System.out.println("Unhandled packet: " + packetName + " with ID: " + packetId);
+            LOGGER.debug("Unhandled packet {} with id {}", packetName, packetId);
         }
     }
 
@@ -99,7 +102,7 @@ public class PlayerConnection {
 
     public void setState(ProtocolState protocolState) {
         this.state = protocolState;
-        System.out.println("The connection is now in the " + protocolState + " state.");
+        LOGGER.debug("The connection is now in the {} state", protocolState);
     }
 
     public ServerboundPackets getIncomingPackets() {

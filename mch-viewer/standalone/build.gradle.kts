@@ -16,6 +16,7 @@ repositories {
 
 dependencies {
     implementation(project(":mch"))
+    implementation("org.slf4j:slf4j-api:${property("slf4j_version")}")
     implementation("org.json:json:${property("org_json_version")}")
     compileOnly("org.jetbrains:annotations:${property("jetbrains_annotations_version")}")
 }

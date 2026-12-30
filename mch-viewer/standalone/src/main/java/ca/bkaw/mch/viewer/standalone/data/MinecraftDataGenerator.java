@@ -2,6 +2,8 @@ package ca.bkaw.mch.viewer.standalone.data;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.io.File;
 import java.io.IOException;
@@ -30,6 +32,7 @@ import java.util.stream.Stream;
  */
 final class MinecraftDataGenerator {
     private static final URI VERSION_MANIFEST = URI.create("https://piston-meta.mojang.com/mc/game/version_manifest_v2.json");
+    private static final Logger LOGGER = LoggerFactory.getLogger(MinecraftDataGenerator.class);
 
     static final String SERVER_JAR = "server.jar";
     static final String REPORTS = "reports";
@@ -55,7 +58,7 @@ final class MinecraftDataGenerator {
         try (HttpClient client = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NORMAL).build()) {
             downloadServer(client, version, work.resolve("bundler.jar"));
 
-            System.out.println("Running the Minecraft data generator...");
+            LOGGER.info("Running the Minecraft data generator...");
             runJava(work, "data-generator.log", List.of(
                 "-DbundlerMainClass=net.minecraft.data.Main",
                 "-jar", "bundler.jar",
@@ -107,7 +110,7 @@ final class MinecraftDataGenerator {
         }
 
         JSONObject download = versionInfo.getJSONObject("downloads").getJSONObject("server");
-        System.out.println("Downloading the Minecraft " + version + " server...");
+        LOGGER.info("Downloading the Minecraft " + version + " server...");
         HttpResponse<Path> response = client.send(
             HttpRequest.newBuilder(URI.create(download.getString("url"))).build(),
             HttpResponse.BodyHandlers.ofFile(path)
