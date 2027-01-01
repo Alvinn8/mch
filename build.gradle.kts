@@ -56,7 +56,7 @@ fun isPublished(repository: MavenArtifactRepository, publication: MavenPublicati
     val url = URI("${repository.url.toString().removeSuffix("/")}/$group/$name/$version/$name-$version.pom")
 
     val connection = url.toURL().openConnection() as HttpURLConnection
-    connection.requestMethod = "HEAD"
+    connection.setRequestProperty("User-Agent", "Gradle/${gradle.gradleVersion}")
     connection.connectTimeout = 30_000
     connection.readTimeout = 30_000
     return when (val status = connection.responseCode) {

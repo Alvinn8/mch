@@ -1,10 +1,9 @@
 package ca.bkaw.mch.viewer.standalone.data;
 
-import org.json.JSONArray;
-
 import java.lang.reflect.Method;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -13,7 +12,8 @@ import java.util.List;
  * <p>
  * This is run in a separate JVM with the Minecraft server on the classpath, see
  * {@link MinecraftDataGenerator}. Minecraft is accessed using reflection, which
- * requires an unobfuscated version (26.1 or later).
+ * requires an unobfuscated version (26.1 or later). Only this class and Minecraft are
+ * available there, so no other classes or libraries can be used.
  */
 public final class SynchronizedRegistriesExtractor {
     private SynchronizedRegistriesExtractor() {}
@@ -29,12 +29,13 @@ public final class SynchronizedRegistriesExtractor {
             .getField("SYNCHRONIZED_REGISTRIES")
             .get(null);
 
-        JSONArray json = new JSONArray();
+        List<String> names = new ArrayList<>();
         for (Object registryData : registries) {
             Object resourceKey = invoke(registryData, "key");
-            json.put(invoke(resourceKey, "identifier").toString());
+            // Identifiers have no characters that must be escaped in json.
+            names.add("\"" + invoke(resourceKey, "identifier") + "\"");
         }
-        Files.writeString(outputPath, json.toString(2));
+        Files.writeString(outputPath, "[" + String.join(", ", names) + "]");
     }
 
     private static Object invoke(Object object, String methodName) throws ReflectiveOperationException {

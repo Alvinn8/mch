@@ -1,15 +1,14 @@
 package ca.bkaw.mch.viewer.standalone.data;
 
-import org.json.JSONArray;
 import org.json.JSONObject;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.File;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.URI;
-import java.net.URISyntaxException;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
@@ -71,8 +70,7 @@ final class MinecraftDataGenerator {
             List<Path> classpath = new ArrayList<>();
             classpath.add(serverJar);
             classpath.addAll(findJars(work.resolve("libraries")));
-            classpath.add(getLocation(SynchronizedRegistriesExtractor.class));
-            classpath.add(getLocation(JSONArray.class));
+            classpath.add(copyClass(SynchronizedRegistriesExtractor.class, work.resolve("extractor")));
             runJava(work, "registries-extractor.log", List.of(
                 "-cp", classpath.stream().map(Path::toString).collect(Collectors.joining(File.pathSeparator)),
                 SynchronizedRegistriesExtractor.class.getName(),
@@ -154,12 +152,18 @@ final class MinecraftDataGenerator {
         command.add(Path.of(System.getProperty("java.home"), "bin", "java").toString());
         command.addAll(arguments);
         Path log = directory.resolve(logName);
-        int exitCode = new ProcessBuilder(command)
+        Process process = new ProcessBuilder(command)
             .directory(directory.toFile())
             .redirectErrorStream(true)
             .redirectOutput(log.toFile())
-            .start()
-            .waitFor();
+            .start();
+        int exitCode;
+        try {
+            exitCode = process.waitFor();
+        } catch (InterruptedException e) {
+            process.destroyForcibly();
+            throw e;
+        }
         if (exitCode != 0) {
             throw new IOException("Process failed with exit code " + exitCode + ", see " + log);
         }
@@ -179,12 +183,23 @@ final class MinecraftDataGenerator {
         return jars.getFirst();
     }
 
-    private static Path getLocation(Class<?> clazz) {
-        try {
-            return Path.of(clazz.getProtectionDomain().getCodeSource().getLocation().toURI());
-        } catch (URISyntaxException e) {
-            throw new IllegalStateException(e);
+    /**
+     * Copy a single class to a directory that can be used as a classpath. The jar with the
+     * class can not be used directly, since it may be nested inside another jar.
+     *
+     * @return The directory.
+     */
+    private static Path copyClass(Class<?> clazz, Path directory) throws IOException {
+        String name = clazz.getName().replace('.', '/') + ".class";
+        Path path = directory.resolve(name);
+        Files.createDirectories(path.getParent());
+        try (InputStream stream = clazz.getResourceAsStream("/" + name)) {
+            if (stream == null) {
+                throw new IOException("Could not find the class file of " + clazz.getName());
+            }
+            Files.copy(stream, path);
         }
+        return directory;
     }
 
     private static void deleteRecursively(Path directory) throws IOException {
